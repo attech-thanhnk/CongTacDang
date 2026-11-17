@@ -26,7 +26,6 @@ export default function PeriodsPage() {
   const [periods, setPeriods] = useState<EvaluationPeriodDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
-  const canSeeCriteria = canManage || hasPermission("criteria.manage");
 
   useEffect(() => {
     evaluationService.getPeriods()
@@ -43,14 +42,11 @@ export default function PeriodsPage() {
       />
       <div className="page-body">
         <section className="card">
-          {periods.length > 0 && <CardToolbar actions={<>
-            {canSeeCriteria && <Link href="/criteria" className="btn btn-outline-secondary"><i className="fa-solid fa-list-check me-1" />Bộ tiêu chí</Link>}
-            {canManage && (
-              <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
-                <i className="fa-solid fa-plus me-1" />Tạo kỳ
-              </button>
-            )}
-          </>} />}
+          {periods.length > 0 && canManage && <CardToolbar actions={
+            <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
+              <i className="fa-solid fa-plus me-1" />Tạo kỳ
+            </button>
+          } />}
           <div className="card-body p-0">
             {loading ? (
               <div className="text-secondary p-3 loading-delay"><span className="spinner-border spinner-border-sm me-2" />Đang tải...</div>
@@ -71,7 +67,7 @@ export default function PeriodsPage() {
                 <thead>
                   <tr>
                     <th>Kỳ</th>
-                    <th>Trạng thái</th>
+                    <th className="d-none d-sm-table-cell">Trạng thái</th>
                     <th className="d-none d-md-table-cell">Bộ tiêu chí</th>
                     <th className="d-none d-lg-table-cell">Diện quyết định</th>
                     <th className="text-end d-none d-sm-table-cell">Người được đánh giá</th>
@@ -82,11 +78,12 @@ export default function PeriodsPage() {
                   {paging.pageItems.map((p) => (
                     <tr key={p.id} style={{ cursor: "pointer" }} onClick={() => router.push(`/periods/${p.id}`)}>
                       <td className="fw-semibold">
-                        {p.name}
+                        <Link href={`/periods/${p.id}`} onClick={(e) => e.stopPropagation()}>{p.name}</Link>
                         {p.isActive && <span className="tag t-ok ms-2">Hiện hành</span>}
                         <div className="small text-secondary fw-normal num">{formatDate(p.startDate)} – {formatDate(p.endDate)}</div>
+                        <div className="d-sm-none mt-1 fw-normal"><PeriodStatusBadge status={p.status} label={p.statusDisplayName} /></div>
                       </td>
-                      <td><PeriodStatusBadge status={p.status} label={p.statusDisplayName} /></td>
+                      <td className="d-none d-sm-table-cell"><PeriodStatusBadge status={p.status} label={p.statusDisplayName} /></td>
                       <td className="d-none d-md-table-cell">
                         {p.criteria ? p.criteria.name : <span className="text-danger">Chưa chọn</span>}
                       </td>
@@ -129,7 +126,7 @@ function ProfilesSummary({ names }: { names: string[] }) {
   return (
     <span className={styles.profiles} title={names.join(", ")}>
       {names[0]}
-      {names.length > 1 && <span className="text-secondary"> và <span className="num">{names.length - 1}</span> cách khác</span>}
+      {names.length > 1 && <span className="text-secondary"> và <span className="num">{names.length - 1}</span> diện khác</span>}
     </span>
   );
 }
