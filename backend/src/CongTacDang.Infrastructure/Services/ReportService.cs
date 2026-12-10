@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using ClosedXML.Excel;
 using CongTacDang.Application.Common;
 using CongTacDang.Application.Common.Interfaces;
+using CongTacDang.Application.Common.Security;
 using CongTacDang.Application.DTOs;
 using CongTacDang.Application.Organization;
 using CongTacDang.Application.Reports;
@@ -604,29 +605,66 @@ public partial class ReportService : IReportService
         var superior = CollectiveFormText.CommitteeInSentence(
             CollectiveFormText.NameInSentence(org.SuperiorPartyName, org.CompanyName, org.ParentCompanyName));
         var recipient = IsPartyCommittee(cell, org) ? (superior == null ? null : "Ban Thường vụ " + superior) : baseCommittee;
-        var secretary = await PartySignerAsync(period, partyCellId);
-        var bytes = await RenderWordAsync(Mau16Data.TemplateFileName, Mau16Data.From(period, header, draft, recipient, baseCommittee, secretary, IsPartyCommittee(cell, org)));
+        var signer = await PartySignerAsync(period, partyCellId);
+        var bytes = await RenderWordAsync(Mau16Data.TemplateFileName,
+            Mau16Data.From(period, header, draft, recipient, baseCommittee, signer.Name, IsPartyCommittee(cell, org), signer.SignTitle));
         return await ToResultAsync(bytes, DocxMimeType, Hd03FileName("16", org.ShortName, cell, period, ".docx"), format);
     }
 
-    /// <summary>Người giữ chức vụ đứng đầu bên Đảng của tổ chức tại thời điểm xét của kỳ; toàn Đảng bộ → tổ chức gốc. Người chính thức trước người được giao quyền.</summary>
-    /// <summary>Bí thư ký báo cáo tập thể (Mẫu 06–08): theo chức vụ của tổ chức Đảng của hồ sơ.</summary>
-    private Task<string?> CollectiveSecretaryAsync(CollectiveEvaluationRecord record) =>
-        record.PartyCellId.HasValue ? PartySecretaryNameAsync(record.Period, record.PartyCellId) : Task.FromResult<string?>(null);
+    /// <summary>Người ký thay mặt một đơn vị hoặc tổ chức Đảng; <c>SignTitle</c> null khi cấp trưởng ký (giữ chữ của mẫu).</summary>
+    private sealed record UnitSigner(Guid UserId, string FullName, string? SignTitle);
 
-    /// <summary>Thủ trưởng đơn vị: người giữ chức vụ đứng đầu (chính quyền) của đơn vị tại thời điểm kỳ, ưu tiên cấp trưởng chính thức.</summary>
-    private async Task<(string? Name, string? Title)> DepartmentHeadAsync(EvaluationPeriod period, Guid? departmentId)
+    /// <summary>Bí thư ký báo cáo tập thể (Mẫu 06–08): theo chức vụ của tổ chức Đảng của hồ sơ.</summary>
+    private async Task<UnitSigner?> CollectiveSecretaryAsync(CollectiveEvaluationRecord record) =>
+        record.PartyCellId.HasValue ? await PartySecretaryAsync(record.Period, record.PartyCellId) : null;
+
+    /// <summary>Thủ trưởng đơn vị (chính quyền) tại thời điểm kỳ; <c>Title</c> là chức danh in ở mục thông tin.</summary>
+    private async Task<(UnitSigner? Signer, string? Title)> DepartmentHeadAsync(EvaluationPeriod period, Guid? departmentId)
     {
         if (departmentId == null)
             return (null, null);
         var at = PositionDate(period);
-        var head = await _db.MemberPositions.AsNoTracking()
-            .Where(mp => mp.DepartmentId == departmentId && mp.Position != null && mp.Position.IsHead && mp.Position.Side == PositionSide.Administrative
-                && mp.ValidFrom <= at && (mp.ValidTo == null || mp.ValidTo > at) && mp.User != null)
+        var signer = await UnitSignerAsync(PositionSide.Administrative, departmentId.Value, at);
+        return signer == null ? (null, null) : (signer, await FormPositions.PrimaryTitleAsync(_db, signer.UserId, at));
+    }
+
+    /// <summary>
+    /// Cấp trưởng của đơn vị (người chính thức trước người được giao quyền); không có cấp trưởng thì cấp phó được giao
+    /// vai trò lãnh đạo của chính đơn vị đó ký, có từ hai người trở lên thì để trống cho ký tay.
+    /// </summary>
+    private async Task<UnitSigner?> UnitSignerAsync(PositionSide side, Guid unitId, DateTime at)
+    {
+        var held = _db.MemberPositions.AsNoTracking()
+            .Where(mp => mp.Position != null && mp.Position.Side == side && mp.User != null
+                && (side == PositionSide.Party ? mp.PartyCellId == unitId : mp.DepartmentId == unitId)
+                && mp.ValidFrom <= at && (mp.ValidTo == null || mp.ValidTo > at));
+        var head = await held.Where(mp => mp.Position!.IsHead)
             .OrderBy(mp => mp.IsActing).ThenBy(mp => mp.Position!.SortOrder).ThenByDescending(mp => mp.ValidFrom)
-            .Select(mp => new { mp.UserId, mp.User!.FullName })
+            .Select(mp => new UnitSigner(mp.UserId, mp.User!.FullName, null))
             .FirstOrDefaultAsync();
-        return head == null ? (null, null) : (head.FullName, await FormPositions.PrimaryTitleAsync(_db, head.UserId, at));
+        if (head != null)
+            return head;
+
+        // Vai trò lãnh đạo nhận theo quyền, không theo tên vai trò; còn hiệu lực trong khoảng từ thời điểm xét đến nay.
+        var permission = side == PositionSide.Party ? PermissionCodes.EvaluationCellConfirm : PermissionCodes.EvaluationUnitReview;
+        var scope = side == PositionSide.Party ? RoleScopeType.PartyCell : RoleScopeType.Department;
+        var now = DateTime.UtcNow;
+        var leaders = _db.Set<UserRoleAssignment>().AsNoTracking()
+            .Where(a => a.ScopeType == scope && a.ScopeId == unitId && a.ValidFrom <= now && (a.ValidTo == null || a.ValidTo > at)
+                && a.Role != null && !a.Role.IsDeleted && a.Role.Permissions.Any(p => p.Code == permission))
+            .Select(a => a.UserId);
+        // Cấp phó là chức vụ "Phó <chức vụ đứng đầu>" (vd. Phó Bí thư Đảng bộ bộ phận); kiêm chức vụ khác ở cùng tổ chức không tính.
+        var headNames = (await _db.Positions.AsNoTracking().Where(p => p.IsHead && p.Side == side).Select(p => p.Name).ToListAsync())
+            .Select(n => "Phó " + n.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var deputies = (await held.Where(mp => !mp.Position!.IsHead && leaders.Contains(mp.UserId))
+                .Select(mp => new { mp.UserId, mp.User!.FullName, mp.Position!.Name })
+                .ToListAsync())
+            .Where(d => headNames.Contains(d.Name.Trim()))
+            .GroupBy(d => d.UserId).Select(g => g.First()).ToList();
+        return deputies.Count == 1
+            ? new UnitSigner(deputies[0].UserId, deputies[0].FullName,
+                CollectiveFormText.DeputySignTitle(side == PositionSide.Party, deputies[0].Name))
+            : null;
     }
 
     /// <summary>Đơn vị chính quyền ứng với tổ chức Đảng: đơn vị chung gần nhất của các đảng viên sinh hoạt trong tổ chức (kể cả tổ chức con).</summary>
@@ -646,19 +684,15 @@ public partial class ReportService : IReportService
         return common.Length > 0 && Guid.TryParse(common[^1], out var id) ? id : null;
     }
 
-    private async Task<string?> PartySecretaryNameAsync(EvaluationPeriod period, Guid? partyCellId)
+    /// <summary>Bí thư của tổ chức tại thời điểm xét của kỳ (không có thì Phó Bí thư phụ trách); toàn Đảng bộ → tổ chức gốc.</summary>
+    private async Task<UnitSigner?> PartySecretaryAsync(EvaluationPeriod period, Guid? partyCellId)
     {
         var cellId = partyCellId ?? await RootPartyCellIdAsync();
-        if (cellId == null)
-            return null;
-        var at = PositionDate(period);
-        return await _db.MemberPositions.AsNoTracking()
-            .Where(mp => mp.PartyCellId == cellId && mp.Position != null && mp.Position.IsHead && mp.Position.Side == PositionSide.Party
-                && mp.ValidFrom <= at && (mp.ValidTo == null || mp.ValidTo > at) && mp.User != null)
-            .OrderBy(mp => mp.IsActing).ThenByDescending(mp => mp.ValidFrom)
-            .Select(mp => mp.User!.FullName)
-            .FirstOrDefaultAsync();
+        return cellId == null ? null : await UnitSignerAsync(PositionSide.Party, cellId.Value, PositionDate(period));
     }
+
+    private async Task<string?> PartySecretaryNameAsync(EvaluationPeriod period, Guid? partyCellId) =>
+        (await PartySecretaryAsync(period, partyCellId))?.FullName;
 
     #endregion
 
@@ -780,15 +814,20 @@ public partial class ReportService : IReportService
         FormText.OrNull(meeting?.ChairName?.Trim()) ?? await PartySecretaryNameAsync(period, null);
 
     /// <summary>Người ký Mẫu 16 của tổ chức: cấp Đảng bộ cơ sở cùng người ký Quyết định, tổ chức trực thuộc là Bí thư theo chức vụ.</summary>
-    private async Task<string?> PartySignerAsync(EvaluationPeriod period, Guid? partyCellId)
+    private async Task<(string? Name, string? SignTitle)> PartySignerAsync(EvaluationPeriod period, Guid? partyCellId)
     {
-        if (partyCellId.HasValue && partyCellId != await RootPartyCellIdAsync())
-            return await PartySecretaryNameAsync(period, partyCellId);
-        var meetingIds = await _db.EvaluationRecords.AsNoTracking()
-            .Where(r => r.PeriodId == period.Id && r.ApprovalAuthority == ApprovalAuthority.CoSo)
-            .Select(r => r.DecisionMeetingId)
-            .ToListAsync();
-        return await CommitteeSignerAsync(period, await DecisionMeetingAsync(period.Id, meetingIds));
+        if (!partyCellId.HasValue || partyCellId == await RootPartyCellIdAsync())
+        {
+            var meetingIds = await _db.EvaluationRecords.AsNoTracking()
+                .Where(r => r.PeriodId == period.Id && r.ApprovalAuthority == ApprovalAuthority.CoSo)
+                .Select(r => r.DecisionMeetingId)
+                .ToListAsync();
+            if (FormText.OrNull((await DecisionMeetingAsync(period.Id, meetingIds))?.ChairName?.Trim()) is { } chair)
+                return (chair, null);
+            partyCellId = null;
+        }
+        var signer = await PartySecretaryAsync(period, partyCellId);
+        return (signer?.FullName, signer?.SignTitle);
     }
 
     private Task<Guid?> RootPartyCellIdAsync() =>
@@ -1333,7 +1372,9 @@ public partial class ReportService : IReportService
         var sections = CollectiveEvaluationService.DeserializeSections(record.Sections);
         var org = await _orgSettings.GetAsync();
         var head = await DepartmentHeadAsync(record.Period, record.DepartmentId ?? await CellDepartmentIdAsync(record.PartyCellId));
-        var bytes = await RenderWordAsync(Mau06Data.TemplateFileName, Mau06Data.From(record, header, sections, await CollectiveSecretaryAsync(record), head.Name, head.Title));
+        var secretary = await CollectiveSecretaryAsync(record);
+        var bytes = await RenderWordAsync(Mau06Data.TemplateFileName, Mau06Data.From(record, header, sections,
+            secretary?.FullName, head.Signer?.FullName, head.Title, secretary?.SignTitle, head.Signer?.SignTitle));
         return await ToResultAsync(bytes, DocxMimeType, Hd03FileName("06", org.ShortName, record.PartyCell, record.Period, ".docx"), format);
     }
 
@@ -1344,7 +1385,7 @@ public partial class ReportService : IReportService
         var header = await CollectiveHeaderAsync(record.PartyCell);
         var sections = CollectiveEvaluationService.DeserializeSections(record.Sections);
         var org = await _orgSettings.GetAsync();
-        var bytes = await RenderWordAsync(Mau07Data.TemplateFileName, Mau07Data.From(record, header, sections, await CollectiveSecretaryAsync(record)));
+        var bytes = await RenderWordAsync(Mau07Data.TemplateFileName, Mau07Data.From(record, header, sections, (await CollectiveSecretaryAsync(record))?.FullName));
         return await ToResultAsync(bytes, DocxMimeType, Hd03FileName("07", org.ShortName, record.PartyCell, record.Period, ".docx"), format);
     }
 
@@ -1354,7 +1395,7 @@ public partial class ReportService : IReportService
         var record = await LoadCollectiveAsync(collectiveRecordId, CollectiveEvaluationForm.M08);
         var header = await CollectiveHeaderAsync(record.PartyCell);
         var org = await _orgSettings.GetAsync();
-        var bytes = await RenderWordAsync(Mau08Data.TemplateFileName, Mau08Data.From(record, header, await CollectiveSecretaryAsync(record)));
+        var bytes = await RenderWordAsync(Mau08Data.TemplateFileName, Mau08Data.From(record, header, (await CollectiveSecretaryAsync(record))?.FullName));
         return await ToResultAsync(bytes, DocxMimeType, Hd03FileName("08", org.ShortName, record.PartyCell, record.Period, ".docx"), format);
     }
 
@@ -1373,7 +1414,7 @@ public partial class ReportService : IReportService
         var record = await LoadCollectiveAsync(collectiveRecordId, CollectiveEvaluationForm.M08);
         var header = await CollectiveHeaderAsync(record.PartyCell);
         var org = await _orgSettings.GetAsync();
-        var data = Mau08Data.From(record, header, await CollectiveSecretaryAsync(record));
+        var data = Mau08Data.From(record, header, (await CollectiveSecretaryAsync(record))?.FullName);
         var last = Form08Columns.Length;
 
         using var workbook = new XLWorkbook();

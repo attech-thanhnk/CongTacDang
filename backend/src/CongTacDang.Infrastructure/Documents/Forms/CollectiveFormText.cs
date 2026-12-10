@@ -159,6 +159,17 @@ public static class CollectiveFormText
         return null;
     }
 
+    /// <summary>Chức danh ô ký của cấp phó: bên Đảng "PHÓ BÍ THƯ" (dòng T/M đã nêu tổ chức), bên chính quyền theo tên chức vụ.</summary>
+    public static string DeputySignTitle(bool party, string positionName)
+    {
+        var name = positionName.Trim();
+        const string secretary = "Bí thư";
+        var cut = party ? name.IndexOf(secretary, StringComparison.OrdinalIgnoreCase) : -1;
+        if (cut >= 0)
+            name = name[..(cut + secretary.Length)];
+        return name.ToUpper(Vietnamese);
+    }
+
     /// <summary>Nhiệm kỳ 5 năm từ 2025 ("2025-2030"); năm đại hội (trừ 2025) không xác định được → null.</summary>
     public static string? PartyTerm(int year)
     {

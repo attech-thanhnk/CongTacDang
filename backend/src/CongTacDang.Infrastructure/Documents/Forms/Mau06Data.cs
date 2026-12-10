@@ -24,6 +24,12 @@ public sealed class Mau06Data
     /// <summary>Họ tên dưới ô ký Thủ trưởng đơn vị: người đứng đầu ghi trong báo cáo, chưa ghi thì người giữ chức vụ đứng đầu đơn vị chính quyền; không có → để trống.</summary>
     [TemplateField("HEAD_SIGN_NAME")] public string? HeadSignName { get; init; }
 
+    /// <summary>Chức danh ô ký khi cấp phó ký thay (vd. "PHÓ TRƯỞNG TRUNG TÂM"); cấp trưởng ký → giữ "THỦ TRƯỞNG ĐƠN VỊ".</summary>
+    [TemplateField("HEAD_SIGN_TITLE")] public string? HeadSignTitle { get; init; }
+
+    /// <summary>Chức danh ô ký khi Phó Bí thư ký thay; Bí thư ký → giữ "BÍ THƯ".</summary>
+    [TemplateField("SECRETARY_TITLE")] public string? SecretaryTitle { get; init; }
+
     /// <summary>Lần cập nhật hồ sơ tập thể gần nhất (chưa sửa → ngày tạo).</summary>
     [TemplateField("DATE_LINE")] public string? DateLine { get; init; }
 
@@ -62,7 +68,8 @@ public sealed class Mau06Data
     [TemplateField("CHECK_FAILED")] public string? CheckFailed { get; init; }
 
     public static Mau06Data From(CollectiveEvaluationRecord record, PartyHeader header, IReadOnlyDictionary<string, string> sections,
-        string? secretaryName = null, string? headName = null, string? headTitle = null)
+        string? secretaryName = null, string? headName = null, string? headTitle = null,
+        string? secretarySignTitle = null, string? headSignTitle = null)
     {
         string? Text(string code) => sections.TryGetValue(code, out var text) ? FormText.OrNull(text?.Trim()) : null;
         int? Count(string code) =>
@@ -83,6 +90,8 @@ public sealed class Mau06Data
             SecretaryName = FormText.OrNull(secretaryName?.Trim()),
             // Người ký theo chức vụ đang giữ; hệ thống chưa có chức vụ đứng đầu thì lấy tên đã ghi ở mục thông tin.
             HeadSignName = FormText.OrNull(headName?.Trim()) ?? Text(Hd03FormCatalog.Form06HeadNameCode),
+            HeadSignTitle = FormText.OrNull(headName?.Trim()) != null ? FormText.OrNull(headSignTitle?.Trim()) : null,
+            SecretaryTitle = FormText.OrNull(secretaryName?.Trim()) != null ? FormText.OrNull(secretarySignTitle?.Trim()) : null,
             DateLine = CollectiveFormText.DateLine(record.UpdatedAt ?? record.CreatedAt),
             Quarter = CollectiveFormText.RomanQuarter(record.Period.Quarter),
             Year = FormText.Year(record.Period.Year),

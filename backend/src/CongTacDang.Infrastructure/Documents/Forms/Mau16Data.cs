@@ -43,6 +43,9 @@ public sealed class Mau16Data
     [TemplateField("PROPOSAL_3")] public string? Proposal3 { get; init; }
     [TemplateField("SIGNER_NAME")] public string? SignerName { get; init; }
 
+    /// <summary>Chức danh ô ký khi Phó Bí thư ký thay; Bí thư ký hoặc người ký nhập tay → giữ "BÍ THƯ".</summary>
+    [TemplateField("SIGNER_TITLE")] public string? SignerTitle { get; init; }
+
     /// <summary>Đảng ủy cơ sở ở mục III.1 khi chưa nhập đề xuất.</summary>
     [TemplateField("BASE_COMMITTEE")] public string? BaseCommittee { get; init; }
 
@@ -58,7 +61,8 @@ public sealed class Mau16Data
     /// còn lại giữ chữ của biểu mẫu hoặc dòng chấm.
     /// </summary>
     public static Mau16Data From(EvaluationPeriod period, PartyHeader header, Form16DraftDto draft,
-        string? recipient = null, string? baseCommittee = null, string? secretary = null, bool baseLevel = false)
+        string? recipient = null, string? baseCommittee = null, string? secretary = null, bool baseLevel = false,
+        string? secretarySignTitle = null)
     {
         var c = draft.Content;
         string? Numbered(string number, string? text) => FormText.OrNull(text) is { } t ? number + ". " + t.Trim() : null;
@@ -82,6 +86,8 @@ public sealed class Mau16Data
             Proposal2 = Numbered("2", c.Proposal2),
             Proposal3 = Numbered("3", c.Proposal3),
             SignerName = FormText.OrNull(c.SignerName) ?? FormText.OrNull(secretary?.Trim()),
+            SignerTitle = FormText.OrNull(c.SignerName) == null && FormText.OrNull(secretary?.Trim()) != null
+                ? FormText.OrNull(secretarySignTitle?.Trim()) : null,
             BaseCommittee = FormText.OrNull(baseCommittee?.Trim()),
             Receivers = DefaultReceivers(recipient, header.Organization, baseLevel),
             SignOnBehalf = CollectiveFormText.SignOnBehalf(header.Organization)

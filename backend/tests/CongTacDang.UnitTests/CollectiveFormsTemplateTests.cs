@@ -159,6 +159,38 @@ public class CollectiveFormsTemplateTests
     }
 
     [Fact]
+    public void Mau06_16_DeputySigns_TitleLineFromPosition()
+    {
+        Assert.Equal("PHÓ TRƯỞNG TRUNG TÂM", CollectiveFormText.DeputySignTitle(false, "Phó Trưởng trung tâm"));
+        Assert.Equal("PHÓ BÍ THƯ", CollectiveFormText.DeputySignTitle(true, "Phó Bí thư Đảng bộ bộ phận"));
+
+        var record = new CollectiveEvaluationRecord { Period = Period, Form = CollectiveEvaluationForm.M06, SubjectName = "Chi bộ Kỹ thuật" };
+        var text06 = BodyText(Render(Mau06Data.TemplateFileName, Mau06Data.From(record, Header, new Dictionary<string, string>(),
+            "Lâm Phó Bí Thư", "Nguyễn Phó Trưởng", null, "PHÓ BÍ THƯ", "PHÓ TRƯỞNG TRUNG TÂM")).Content);
+        Assert.Contains("T/M TẬP THỂ LÃNH ĐẠO ĐƠN VỊ\nPHÓ TRƯỞNG TRUNG TÂM\n(Ký, ghi rõ họ tên)\n\n\n\nNguyễn Phó Trưởng", text06);
+        Assert.Contains("T/M CHI BỘ\nPHÓ BÍ THƯ\n(Ký, ghi rõ họ tên)\n\n\n\nLâm Phó Bí Thư", text06);
+        Assert.DoesNotContain("THỦ TRƯỞNG ĐƠN VỊ", text06);
+
+        // Tên người ký lấy từ mục thông tin (không theo chức vụ) → giữ chức danh của mẫu.
+        Assert.Null(Mau06Data.From(record, Header, new Dictionary<string, string> { ["H.NAME"] = "Nguyễn Văn A" },
+            null, null, null, null, "PHÓ TRƯỞNG TRUNG TÂM").HeadSignTitle);
+
+        var draft = new Form16DraftDto
+        {
+            BaseRows = new List<Form16SummaryRowDto> { new() { Subject = "Tổng cộng" } },
+            SuperiorRows = new List<Form16SummaryRowDto> { new() { Subject = "Tổng cộng" } }
+        };
+        var text16 = BodyText(Render(Mau16Data.TemplateFileName,
+            Mau16Data.From(Period, Header, draft, secretary: "Lâm Phó Bí Thư", secretarySignTitle: "PHÓ BÍ THƯ")).Content);
+        Assert.Contains("T/M CHI BỘ\nPHÓ BÍ THƯ", text16);
+        Assert.Contains("Lâm Phó Bí Thư", text16);
+
+        // Người ký nhập tay trên bản nháp → giữ "BÍ THƯ".
+        draft.Content.SignerName = "Trần Văn Bí Thư";
+        Assert.Null(Mau16Data.From(Period, Header, draft, secretary: "Lâm Phó Bí Thư", secretarySignTitle: "PHÓ BÍ THƯ").SignerTitle);
+    }
+
+    [Fact]
     public void Mau16_DefaultReceivers_ByLevel()
     {
         Assert.Equal("- Ban Thường vụ Đảng ủy Tổng công ty B;\n- Các Ủy viên BCH;\n- Lưu Văn phòng Đảng ủy.",
