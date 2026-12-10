@@ -922,6 +922,8 @@ public class EvaluationMeetingDto
     /// <summary>Các mục biên bản Mẫu 12 chưa có cột riêng.</summary>
     public MeetingDetailsDto Details { get; set; } = new();
     public List<EvaluationMeetingVoteSummaryDto> VoteSummaries { get; set; } = new();
+    /// <summary>Đã có kết quả kiểm phiếu hoặc được hồ sơ chọn: không đổi bước, đơn vị, không xóa.</summary>
+    public bool InUse { get; set; }
 }
 
 /// <summary>Tổng hợp phiếu theo từng hồ sơ, không lưu danh tính người bỏ phiếu.</summary>
@@ -950,6 +952,8 @@ public class SaveEvaluationMeetingRequestDto
     public Guid? DepartmentId { get; set; }
     /// <summary>B3A_COLLECTIVE / B4_DECISION (tùy chọn).</summary>
     public string? Stage { get; set; }
+    /// <summary>Khi sửa: đổi bước, đơn vị theo các trường trên (chỉ được khi biên bản chưa dùng).</summary>
+    public bool ChangeScope { get; set; }
     public string FormCode { get; set; } = "M12";
     public string MeetingType { get; set; } = string.Empty;
     public string Location { get; set; } = string.Empty;

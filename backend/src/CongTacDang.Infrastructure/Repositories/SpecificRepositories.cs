@@ -1084,6 +1084,22 @@ public class EvaluationMeetingRepository : IEvaluationMeetingRepository
             .Include(x => x.Period)
             .Include(x => x.VoteSummaries)
             .FirstOrDefaultAsync(x => x.Id == id);
+
+    public async Task<HashSet<Guid>> GetReferencedIdsAsync(IReadOnlyCollection<Guid> meetingIds)
+    {
+        if (meetingIds.Count == 0)
+            return new HashSet<Guid>();
+        var ids = meetingIds.ToList();
+        // Kể cả hồ sơ đã xóa mềm: biên bản vẫn là căn cứ đã ghi.
+        var records = _db.EvaluationRecords.IgnoreQueryFilters();
+        var collective = await records.Where(r => r.CollectiveMeetingId != null && ids.Contains(r.CollectiveMeetingId.Value))
+            .Select(r => r.CollectiveMeetingId!.Value).Distinct().ToListAsync();
+        var decision = await records.Where(r => r.DecisionMeetingId != null && ids.Contains(r.DecisionMeetingId.Value))
+            .Select(r => r.DecisionMeetingId!.Value).Distinct().ToListAsync();
+        return collective.Concat(decision).ToHashSet();
+    }
+
+    public void Remove(EvaluationMeeting meeting) => _db.EvaluationMeetings.Remove(meeting);
 }
 
 public class HolidayRepository : IHolidayRepository

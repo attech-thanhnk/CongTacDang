@@ -88,6 +88,25 @@ public class CollectiveEvaluationController : ControllerBase
         return Ok(ApiResponse<EvaluationMeetingDto>.Ok(meeting, "Đã lưu biên bản hội nghị."));
     }
 
+    /// <summary>Xóa biên bản chưa dùng cho hồ sơ nào.</summary>
+    [HttpDelete("meetings/{id}")]
+    [RequirePermission(PermissionCodes.MeetingManage)]
+    public async Task<IActionResult> DeleteMeeting(Guid id)
+    {
+        await _service.DeleteMeetingAsync(id, GetCurrentUserId());
+        return Ok(ApiResponse.Ok("Đã xóa biên bản hội nghị."));
+    }
+
+    /// <summary>Biên bản chọn được cho một hồ sơ ở bước đề xuất của tập thể hoặc quyết định.</summary>
+    [HttpGet("records/{recordId:guid}/meetings")]
+    [RequireAnyPermission(PermissionCodes.EvaluationCollectiveRecord, PermissionCodes.EvaluationUnitReview, PermissionCodes.EvaluationDecide,
+        PermissionCodes.MeetingRead, PermissionCodes.MeetingManage)]
+    public async Task<IActionResult> GetRecordMeetings(Guid recordId, [FromQuery] string? stage)
+    {
+        var meetings = await _service.GetMeetingsForRecordAsync(recordId, stage);
+        return Ok(ApiResponse<List<EvaluationMeetingDto>>.Ok(meetings, "Lấy biên bản hội nghị thành công."));
+    }
+
     /// <summary>Lấy biên bản hội nghị trong một kỳ.</summary>
     [HttpGet("meetings")]
     [RequireAnyPermission(PermissionCodes.MeetingRead, PermissionCodes.MeetingManage, PermissionCodes.EvaluationCollectiveRecord, PermissionCodes.EvaluationUnitReview)]

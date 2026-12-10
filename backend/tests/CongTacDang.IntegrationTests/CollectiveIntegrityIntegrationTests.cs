@@ -182,6 +182,107 @@ public sealed class CollectiveIntegrityIntegrationTests
         Assert.Equal(HttpStatusCode.OK, (await s.Manager.PutAsJsonAsync($"/api/evaluations/meetings/{meetingId}", request)).StatusCode);
     }
 
+    [SkippableFact]
+    public async Task Meeting_Unused_ChangeStageAndDelete_UsedLocked()
+    {
+        SkipIfNoDatabase();
+        var s = await CreateAsync();
+        Dictionary<string, object?> Request(string stage) => new()
+        {
+            ["periodId"] = s.PeriodId, ["partyCellId"] = s.CellId, ["stage"] = stage, ["formCode"] = "M12",
+            ["meetingType"] = "Hội nghị", ["location"] = "Phòng họp",
+            ["startedAt"] = new DateTime(2026, 9, 14, 1, 0, 0, DateTimeKind.Utc),
+            ["invitedCount"] = 7, ["presentCount"] = 6, ["absentCount"] = 1
+        };
+
+        // Lập nhầm bước quyết định → chưa dùng nên đổi được sang bước đề xuất của tập thể.
+        var created = await DataAsync(await s.Manager.PostAsJsonAsync("/api/evaluations/meetings", Request("B4_DECISION")));
+        var id = created.GetProperty("id").GetGuid();
+        Assert.False(created.GetProperty("inUse").GetBoolean());
+        var edit = Request("B3A_COLLECTIVE");
+        edit["version"] = created.GetProperty("version").GetUInt32();
+        // Không ghi đổi phạm vi → bước giữ nguyên như trước.
+        var kept = await DataAsync(await s.Manager.PutAsJsonAsync($"/api/evaluations/meetings/{id}", edit));
+        Assert.Equal("B4_DECISION", kept.GetProperty("stage").GetString());
+        edit["version"] = kept.GetProperty("version").GetUInt32();
+        edit["changeScope"] = true;
+        var changed = await DataAsync(await s.Manager.PutAsJsonAsync($"/api/evaluations/meetings/{id}", edit));
+        Assert.Equal("B3A_COLLECTIVE", changed.GetProperty("stage").GetString());
+        Assert.Equal(s.CellId, changed.GetProperty("partyCellId").GetGuid());
+
+        // Hồ sơ đã chọn biên bản → khóa đổi bước, không xóa được.
+        await _factory.WithDbAsync(async db =>
+        {
+            var record = await db.EvaluationRecords.SingleAsync(r => r.Id == s.RecordId);
+            record.CollectiveMeetingId = id;
+            await db.SaveChangesAsync();
+        });
+        var used = await DataAsync(await s.Manager.GetAsync($"/api/evaluations/meetings/{id}"));
+        Assert.True(used.GetProperty("inUse").GetBoolean());
+        edit["version"] = used.GetProperty("version").GetUInt32();
+        edit["stage"] = "B4_DECISION";
+        Assert.Equal(HttpStatusCode.Conflict, (await s.Manager.PutAsJsonAsync($"/api/evaluations/meetings/{id}", edit)).StatusCode);
+        var blocked = await s.Manager.DeleteAsync($"/api/evaluations/meetings/{id}");
+        Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
+        Assert.Contains("không thành công", await MessageAsync(blocked));
+
+        // Biên bản khác chưa dùng: người không có quyền lập biên bản không xóa được, người lập xóa được.
+        var spare = await DataAsync(await s.Manager.PostAsJsonAsync("/api/evaluations/meetings", Request("B4_DECISION")));
+        var spareId = spare.GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.Forbidden, (await s.Reader.DeleteAsync($"/api/evaluations/meetings/{spareId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await s.Manager.DeleteAsync($"/api/evaluations/meetings/{spareId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await s.Manager.GetAsync($"/api/evaluations/meetings/{spareId}")).StatusCode);
+    }
+
+    [SkippableFact]
+    public async Task RecordMeetings_UnitLeaderOnDepartment_SeesCellMinutesCoveringRecord()
+    {
+        SkipIfNoDatabase();
+        var s = await CreateAsync();
+        var sfx = Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
+        Guid deptId = Guid.Empty, otherCellId = Guid.Empty;
+        await _factory.WithDbAsync(async db =>
+        {
+            var dept = new AdministrativeDepartment { Code = $"CI-D-{sfx}", Name = $"Trung tâm CI {sfx}" };
+            dept.Path = OrgTree.BuildPath(null, dept.Id);
+            var other = new PartyCell { Code = $"CI-O-{sfx}", Name = $"Chi bộ khác {sfx}" };
+            other.Path = OrgTree.BuildPath(null, other.Id);
+            db.AddRange(dept, other);
+            var record = await db.EvaluationRecords.SingleAsync(r => r.Id == s.RecordId);
+            record.DepartmentId = dept.Id;
+            await db.SaveChangesAsync();
+            (deptId, otherCellId) = (dept.Id, other.Id);
+        });
+        Dictionary<string, object?> Meeting(Guid cellId, string stage) => new()
+        {
+            ["periodId"] = s.PeriodId, ["partyCellId"] = cellId, ["stage"] = stage, ["formCode"] = "M12",
+            ["meetingType"] = "Hội nghị", ["location"] = "Phòng họp",
+            ["startedAt"] = new DateTime(2026, 9, 14, 1, 0, 0, DateTimeKind.Utc),
+            ["invitedCount"] = 3, ["presentCount"] = 3, ["absentCount"] = 0
+        };
+        var own = await DataAsync(await s.Manager.PostAsJsonAsync("/api/evaluations/meetings", Meeting(s.CellId, "B3A_COLLECTIVE")));
+        await DataAsync(await s.Manager.PostAsJsonAsync("/api/evaluations/meetings", Meeting(s.CellId, "B4_DECISION")));
+        var global = await _factory.CreateUserWithPermissionsAsync(PermissionCodes.MeetingManage, PermissionCodes.MeetingRead);
+        var globalClient = await _factory.LoginAsAsync(global.Username, global.Password, distinctClientIp: true);
+        await DataAsync(await globalClient.PostAsJsonAsync("/api/evaluations/meetings", Meeting(otherCellId, "B3A_COLLECTIVE")));
+
+        // Trưởng đơn vị gán theo đơn vị chính quyền: không thấy biên bản chi bộ trong danh sách chung,
+        // nhưng chọn được biên bản bao gồm hồ sơ khi ghi đề xuất.
+        var leaderRole = await _factory.CreateRoleAsync(PermissionCodes.EvaluationUnitReview, PermissionCodes.EvaluationRead);
+        var leader = await _factory.CreateUserAsync();
+        await _factory.AssignAsync(leader.Id, leaderRole.Id, RoleScopeType.Department, deptId);
+        var leaderClient = await _factory.LoginAsAsync(leader.Username, leader.Password, distinctClientIp: true);
+        var list = await DataAsync(await leaderClient.GetAsync($"/api/evaluations/records/{s.RecordId}/meetings?stage=B3A_COLLECTIVE"));
+        Assert.Equal(new[] { own.GetProperty("id").GetGuid() }, list.EnumerateArray().Select(m => m.GetProperty("id").GetGuid()).ToArray());
+
+        // Người không có quyền trên hồ sơ → 403.
+        var outsider = await _factory.CreateUserAsync();
+        await _factory.AssignAsync(outsider.Id, leaderRole.Id, RoleScopeType.PartyCell, otherCellId);
+        var outsiderClient = await _factory.LoginAsAsync(outsider.Username, outsider.Password, distinctClientIp: true);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await outsiderClient.GetAsync($"/api/evaluations/records/{s.RecordId}/meetings?stage=B3A_COLLECTIVE")).StatusCode);
+    }
+
     private static async Task<string> MessageAsync(HttpResponseMessage response)
     {
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());

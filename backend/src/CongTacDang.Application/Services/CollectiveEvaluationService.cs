@@ -40,6 +40,10 @@ public interface ICollectiveEvaluationService
     Task<EvaluationMeetingDto> GetMeetingAsync(Guid id, Guid requesterId);
 
     Task<EvaluationMeetingDto> CreateMeetingAsync(Guid requesterId, SaveEvaluationMeetingRequestDto dto);
+
+    Task DeleteMeetingAsync(Guid id, Guid requesterId);
+
+    Task<List<EvaluationMeetingDto>> GetMeetingsForRecordAsync(Guid recordId, string? stage);
 }
 
 public class CollectiveEvaluationService : ICollectiveEvaluationService
@@ -405,11 +409,86 @@ public class CollectiveEvaluationService : ICollectiveEvaluationService
         if (scope.IsEmpty)
             return new List<EvaluationMeetingDto>();
 
-        var meetings = await _meetingRepo.GetByPeriodAsync(periodId, partyCellId);
-        return meetings
+        var meetings = (await _meetingRepo.GetByPeriodAsync(periodId, partyCellId))
             .Where(meeting => scope.Matches(null, meeting.DepartmentId, meeting.PartyCellId))
-            .Select(MapMeeting)
             .ToList();
+        var used = await _meetingRepo.GetReferencedIdsAsync(meetings.Select(m => m.Id).ToList());
+        return meetings.Select(meeting => WithUsage(MapMeeting(meeting), meeting, used)).ToList();
+    }
+
+    private static readonly string[] RecordMeetingPermissions =
+    {
+        PermissionCodes.EvaluationCollectiveRecord, PermissionCodes.EvaluationUnitReview, PermissionCodes.EvaluationDecide,
+        PermissionCodes.MeetingRead, PermissionCodes.MeetingManage
+    };
+
+    /// <summary>
+    /// Biên bản chọn được cho một hồ sơ: cùng kỳ, đúng bước, đơn vị/tổ chức của biên bản bao gồm hồ sơ.
+    /// Xét theo hồ sơ chứ không theo phạm vi biên bản: Trưởng đơn vị (cây chính quyền) chọn được biên bản của chi bộ (cây Đảng).
+    /// Chỉ kèm kết quả kiểm phiếu của chính hồ sơ.
+    /// </summary>
+    public async Task<List<EvaluationMeetingDto>> GetMeetingsForRecordAsync(Guid recordId, string? stage)
+    {
+        var record = await _evaluationRepo.GetRecordByIdAsync(recordId)
+            ?? throw new KeyNotFoundException("Không tìm thấy hồ sơ đánh giá.");
+        var target = AccessTarget.ForRecord(record);
+        if (!RecordMeetingPermissions.Any(p => _guard.Can(p, target)))
+            throw new ForbiddenException("Bạn không có quyền chọn biên bản cho hồ sơ này (ngoài phạm vi được gán).");
+        WorkflowStep? step = string.IsNullOrWhiteSpace(stage) ? null : WorkflowSteps.Parse(stage);
+
+        var result = new List<EvaluationMeetingDto>();
+        foreach (var meeting in await _meetingRepo.GetByPeriodAsync(record.PeriodId))
+        {
+            if (step.HasValue && meeting.Stage.HasValue && meeting.Stage != step)
+                continue;
+            if (!await OrgSubtreeRules.RecordWithinMeetingAsync(
+                    _evaluationRepo, meeting.DepartmentId, meeting.PartyCellId, record.DepartmentId, record.PartyCellId))
+                continue;
+            var dto = MapMeeting(meeting);
+            dto.VoteSummaries = dto.VoteSummaries.Where(v => v.RecordId == record.Id).ToList();
+            result.Add(dto);
+        }
+        return result;
+    }
+
+    /// <summary>Đã dùng: có kết quả kiểm phiếu hoặc được hồ sơ chọn ở bước đề xuất/quyết định.</summary>
+    private static EvaluationMeetingDto WithUsage(EvaluationMeetingDto dto, EvaluationMeeting meeting, ISet<Guid> referenced)
+    {
+        dto.InUse = meeting.VoteSummaries.Count > 0 || referenced.Contains(meeting.Id);
+        return dto;
+    }
+
+    private async Task<bool> InUseAsync(EvaluationMeeting meeting) =>
+        meeting.VoteSummaries.Count > 0 || (await _meetingRepo.GetReferencedIdsAsync(new[] { meeting.Id })).Count > 0;
+
+    /// <summary>Bước, đơn vị của biên bản: kiểm tra chung khi lập mới và khi đổi lúc chưa dùng.</summary>
+    private static WorkflowStep? ParseMeetingStage(string? value, Guid? departmentId)
+    {
+        WorkflowStep? stage = null;
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            stage = WorkflowSteps.Parse(value);
+            if (stage is not (WorkflowStep.B3A_COLLECTIVE or WorkflowStep.B4_DECISION))
+                throw new ArgumentException("Biên bản chỉ dùng cho bước đề xuất của tập thể lãnh đạo hoặc quyết định mức xếp loại.");
+        }
+        // Hội nghị quyết định mức là hội nghị cấp ủy, không phải Phòng.
+        if (stage == WorkflowStep.B4_DECISION && departmentId.HasValue)
+            throw new ArgumentException("Hội nghị quyết định mức xếp loại do cấp ủy tổ chức: chọn tổ chức Đảng hoặc Cấp Công ty, không chọn Phòng / đơn vị.");
+        return stage;
+    }
+
+    /// <summary>Xóa biên bản chưa dùng cho hồ sơ nào (lập nhầm).</summary>
+    public async Task DeleteMeetingAsync(Guid id, Guid requesterId)
+    {
+        var meeting = await _meetingRepo.GetForUpdateAsync(id)
+            ?? throw new KeyNotFoundException("Không tìm thấy biên bản hội nghị.");
+        _guard.Ensure(PermissionCodes.MeetingManage, AccessTarget.ForUnitsWrite(meeting.DepartmentId, meeting.PartyCellId));
+        if (meeting.Period.Status == PeriodStatus.Closed)
+            throw new ConflictException($"Kỳ \"{meeting.Period.Name}\" đã đóng nên không xóa được biên bản.");
+        if (await InUseAsync(meeting))
+            throw new ConflictException("Xóa biên bản không thành công: biên bản đã có kết quả kiểm phiếu hoặc đã được chọn trên hồ sơ.");
+        _meetingRepo.Remove(meeting);
+        await _unitOfWork.SaveChangesAsync();
     }
 
     public async Task<EvaluationMeetingDto> GetMeetingAsync(Guid id, Guid requesterId)
@@ -421,7 +500,7 @@ public class CollectiveEvaluationService : ICollectiveEvaluationService
         if (!_guard.Can(PermissionCodes.MeetingRead, target) && !_guard.Can(PermissionCodes.MeetingManage, target))
             throw new ForbiddenException("Bạn không có quyền xem biên bản của đơn vị này (ngoài phạm vi được gán). Hãy liên hệ quản trị hệ thống nếu cần được cấp quyền.");
 
-        return MapMeeting(meeting);
+        return WithUsage(MapMeeting(meeting), meeting, await _meetingRepo.GetReferencedIdsAsync(new[] { meeting.Id }));
     }
 
     /// <summary>
@@ -434,16 +513,7 @@ public class CollectiveEvaluationService : ICollectiveEvaluationService
         var departmentId = dto.DepartmentId == Guid.Empty ? null : dto.DepartmentId;
         if (dto.FormCode is not ("M12" or "M13"))
             throw new ArgumentException("Biên bản chỉ dùng Mẫu 12 hoặc Mẫu 13.");
-        WorkflowStep? stage = null;
-        if (!string.IsNullOrWhiteSpace(dto.Stage))
-        {
-            stage = WorkflowSteps.Parse(dto.Stage);
-            if (stage is not (WorkflowStep.B3A_COLLECTIVE or WorkflowStep.B4_DECISION))
-                throw new ArgumentException("Biên bản chỉ dùng cho bước đề xuất của tập thể lãnh đạo hoặc quyết định mức xếp loại.");
-        }
-        // Hội nghị quyết định mức là hội nghị cấp ủy, không phải Phòng.
-        if (stage == WorkflowStep.B4_DECISION && departmentId.HasValue)
-            throw new ArgumentException("Hội nghị quyết định mức xếp loại do cấp ủy tổ chức: chọn tổ chức Đảng hoặc Cấp Công ty, không chọn Phòng / đơn vị.");
+        var stage = ParseMeetingStage(dto.Stage, departmentId);
         _guard.Ensure(PermissionCodes.MeetingManage, AccessTarget.ForUnitsWrite(departmentId, partyCellId));
         if (dto.FormCode == "M13" && dto.VoteSummaries.Count == 0)
             throw new ArgumentException("Mẫu 13 phải có tổng hợp phiếu theo từng hồ sơ cán bộ.");
@@ -522,7 +592,10 @@ public class CollectiveEvaluationService : ICollectiveEvaluationService
         return MapMeeting(saved);
     }
 
-    /// <summary>Kỳ, tổ chức, biểu mẫu, bước và kết quả kiểm phiếu (đã dùng ghi nhận kết quả hồ sơ) không đổi.</summary>
+    /// <summary>
+    /// Kỳ, biểu mẫu và kết quả kiểm phiếu không đổi. Bước và đơn vị chỉ đổi khi yêu cầu ghi <c>ChangeScope</c>
+    /// và biên bản chưa dùng cho hồ sơ nào.
+    /// </summary>
     public async Task<EvaluationMeetingDto> UpdateMeetingAsync(Guid id, Guid requesterId, SaveEvaluationMeetingRequestDto dto)
     {
         var meeting = await _meetingRepo.GetForUpdateAsync(id)
@@ -530,6 +603,16 @@ public class CollectiveEvaluationService : ICollectiveEvaluationService
         _guard.Ensure(PermissionCodes.MeetingManage, AccessTarget.ForUnitsWrite(meeting.DepartmentId, meeting.PartyCellId));
         if (meeting.Period.Status == PeriodStatus.Closed)
             throw new ConflictException($"Kỳ \"{meeting.Period.Name}\" đã đóng nên không sửa được biên bản. Hãy liên hệ người quản lý kỳ nếu cần mở lại.");
+        if (dto.ChangeScope)
+        {
+            if (await InUseAsync(meeting))
+                throw new ConflictException("Đổi hội nghị hoặc đơn vị không thành công: biên bản đã có kết quả kiểm phiếu hoặc đã được chọn trên hồ sơ.");
+            var partyCellId = dto.PartyCellId == Guid.Empty ? null : dto.PartyCellId;
+            var departmentId = dto.DepartmentId == Guid.Empty ? null : dto.DepartmentId;
+            var stage = ParseMeetingStage(dto.Stage, departmentId);
+            _guard.Ensure(PermissionCodes.MeetingManage, AccessTarget.ForUnitsWrite(departmentId, partyCellId));
+            (meeting.Stage, meeting.PartyCellId, meeting.DepartmentId) = (stage, partyCellId, departmentId);
+        }
         if (dto.InvitedCount < 0 || dto.PresentCount < 0 || dto.AbsentCount < 0 || dto.PresentCount > dto.InvitedCount)
             throw new ArgumentException("Số lượng triệu tập, có mặt, vắng mặt không hợp lệ: không âm và số có mặt không vượt số triệu tập.");
         // Mẫu 12 cũng có kết quả kiểm phiếu khi bước đề xuất của tập thể ghi phiếu vào biên bản.

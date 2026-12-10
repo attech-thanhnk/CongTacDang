@@ -30,7 +30,6 @@ const UNIT_LABELS: Record<Unit, string> = { cell: "Tổ chức Đảng", departm
 const STAGE_LABELS: [Stage, string][] = [
   ["B3A_COLLECTIVE", "Tập thể lãnh đạo, quản lý (đề xuất)"],
   ["B4_DECISION", "Đảng ủy/Chi ủy cơ sở (quyết định)"],
-  ["", "Không xác định"],
 ];
 
 const VOTE_FIELDS: [keyof Vote, string][] = [
@@ -69,7 +68,8 @@ export function MeetingEditor({ periodId, branches, departments, editing, onSave
   const [unit, setUnit] = useState<Unit>("cell");
   const [partyCellId, setPartyCellId] = useState("");
   const [departmentId, setDepartmentId] = useState("");
-  const [stage, setStage] = useState<Stage>("B4_DECISION");
+  // Không chọn sẵn: chọn nhầm bước thì hồ sơ không dùng được biên bản.
+  const [stage, setStage] = useState<Stage>("");
   const [location, setLocation] = useState("");
   const [startedAt, setStartedAt] = useState(toLocalInput(new Date().toISOString()));
   const [endedAt, setEndedAt] = useState("");
@@ -107,11 +107,13 @@ export function MeetingEditor({ periodId, branches, departments, editing, onSave
   ];
   const stageOptions = STAGE_LABELS.filter(([value]) => unitsFor(value).length > 0);
   const unitOptions = unitsFor(stage);
+  // Biên bản đã có kết quả kiểm phiếu hoặc đã được hồ sơ chọn: giữ nguyên hội nghị và đơn vị.
+  const locked = !!editing && editing.inUse !== false;
 
   useEffect(() => {
-    if (editing || !scope) return;
-    if (!stageOptions.some(([value]) => value === stage) && stageOptions.length > 0) {
-      setStage(stageOptions[0][0]);
+    if (locked || !scope) return;
+    if (stage && !stageOptions.some(([value]) => value === stage)) {
+      setStage("");
       return;
     }
     if (!unitOptions.includes(unit) && unitOptions.length > 0)
@@ -119,7 +121,7 @@ export function MeetingEditor({ periodId, branches, departments, editing, onSave
     if (cellOptions.length === 1 && !partyCellId) setPartyCellId(cellOptions[0].id);
     if (departmentOptions.length === 1 && !departmentId) setDepartmentId(departmentOptions[0].id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editing, scope, stage, unit, cellOptions.length, departmentOptions.length]);
+  }, [locked, scope, stage, unit, cellOptions.length, departmentOptions.length]);
 
   useEffect(() => {
     if (!editing) {
@@ -166,7 +168,12 @@ export function MeetingEditor({ periodId, branches, departments, editing, onSave
     if (baselineTick > 0) setBaseline(snapshot);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [baselineTick]);
-  const dirty = baseline !== null && snapshot !== baseline;
+  // Sửa biên bản chưa dùng: đổi hội nghị hoặc đơn vị so với lúc mở.
+  const scopeChanged = !!editing && (
+    stage !== (editing.stage || "")
+    || (unit === "cell" ? partyCellId : "") !== (editing.partyCellId || "")
+    || (unit === "department" ? departmentId : "") !== (editing.departmentId || ""));
+  const dirty = (baseline !== null && snapshot !== baseline) || scopeChanged;
 
   // Mẫu 13 lập mới: tải hồ sơ của đơn vị tổ chức hội nghị để ghi tổng hợp phiếu (máy chủ lọc theo phạm vi xem).
   useEffect(() => {
@@ -185,7 +192,8 @@ export function MeetingEditor({ periodId, branches, departments, editing, onSave
     load.then(setRecords).catch(() => setRecords([]));
   }, [editing, formCode, periodId, unit, partyCellId, departmentId]);
 
-  const unitMissing = !editing && ((unit === "cell" && !partyCellId) || (unit === "department" && !departmentId));
+  const unitMissing = !locked && ((unit === "cell" && !partyCellId) || (unit === "department" && !departmentId));
+  const stageMissing = !locked && !stage;
   const presentTooMany = present > invited;
   // Mẫu 13 cần số phiếu của ít nhất một hồ sơ (máy chủ cũng kiểm tra).
   const votesMissing = !editing && formCode === "M13" && !records.some((record) => votes[record.id] && totalOf(votes[record.id]) > 0);
@@ -210,7 +218,7 @@ export function MeetingEditor({ periodId, branches, departments, editing, onSave
     event.preventDefault();
     setSubmitted(true);
     // Lỗi từng ô hiện ngay dưới ô.
-    if (unitMissing || presentTooMany || ballotsMismatch || votesMissing) return;
+    if (stageMissing || unitMissing || presentTooMany || ballotsMismatch || votesMissing) return;
     setSaving(true);
     const payload: SaveMeetingRecord = {
       version: editing?.version,
@@ -218,6 +226,7 @@ export function MeetingEditor({ periodId, branches, departments, editing, onSave
       partyCellId: unit === "cell" ? partyCellId || undefined : undefined,
       departmentId: unit === "department" ? departmentId || undefined : undefined,
       stage: stage || undefined,
+      changeScope: !!editing && !locked && scopeChanged,
       formCode,
       meetingType: stage === "B3A_COLLECTIVE" ? "Hội nghị tập thể lãnh đạo, quản lý" : "Hội nghị đánh giá, xếp loại chất lượng cán bộ quý",
       location,
@@ -287,29 +296,31 @@ export function MeetingEditor({ periodId, branches, departments, editing, onSave
             </select>
           </div>
           <div className="col-md-6">
-            <label className="form-label" htmlFor="mt-stage">Hội nghị</label>
-            <select id="mt-stage" className="form-select form-select-sm" value={stage} disabled={!!editing} onChange={(e) => setStage(e.target.value as Stage)}>
-              {(editing ? STAGE_LABELS : stageOptions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            <label className="form-label" htmlFor="mt-stage">Hội nghị{!locked && <span className="text-danger"> *</span>}</label>
+            <select id="mt-stage" className={`form-select form-select-sm${submitted && stageMissing ? " is-invalid" : ""}`} value={stage} disabled={locked} onChange={(e) => setStage(e.target.value as Stage)}>
+              {(!stage || !locked) && <option value="">{locked ? "Không xác định" : "Chọn hội nghị"}</option>}
+              {(locked ? STAGE_LABELS : stageOptions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
+            {submitted && stageMissing && <div className="invalid-feedback">Hãy chọn hội nghị: tập thể lãnh đạo đề xuất (bước 3a) hay cấp ủy quyết định (bước 4).</div>}
           </div>
           <div className="col-md-6">
             <label className="form-label" htmlFor="mt-unit">Đơn vị tổ chức</label>
-            <select id="mt-unit" className="form-select form-select-sm" value={unit} disabled={!!editing} onChange={(e) => setUnit(e.target.value as Unit)}>
-              {(editing ? (Object.keys(UNIT_LABELS) as Unit[]) : unitOptions).map((value) => <option key={value} value={value}>{UNIT_LABELS[value]}</option>)}
+            <select id="mt-unit" className="form-select form-select-sm" value={unit} disabled={locked} onChange={(e) => setUnit(e.target.value as Unit)}>
+              {(locked ? (Object.keys(UNIT_LABELS) as Unit[]) : unitOptions).map((value) => <option key={value} value={value}>{UNIT_LABELS[value]}</option>)}
             </select>
           </div>
           {unit !== "company" && (
             <div className="col-md-6">
-              <label className="form-label" htmlFor="mt-org">{unit === "cell" ? "Tổ chức Đảng" : "Phòng / đơn vị"}{!editing && <span className="text-danger"> *</span>}</label>
+              <label className="form-label" htmlFor="mt-org">{unit === "cell" ? "Tổ chức Đảng" : "Phòng / đơn vị"}{!locked && <span className="text-danger"> *</span>}</label>
               {unit === "cell" ? (
-                <select id="mt-org" className={`form-select form-select-sm${submitted && unitMissing ? " is-invalid" : ""}`} value={partyCellId} disabled={!!editing} onChange={(e) => setPartyCellId(e.target.value)}>
+                <select id="mt-org" className={`form-select form-select-sm${submitted && unitMissing ? " is-invalid" : ""}`} value={partyCellId} disabled={locked} onChange={(e) => setPartyCellId(e.target.value)}>
                   <option value="">Chọn tổ chức Đảng</option>
-                  {(editing ? branches : cellOptions).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                  {(locked ? branches : cellOptions).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
                 </select>
               ) : (
-                <select id="mt-org" className={`form-select form-select-sm${submitted && unitMissing ? " is-invalid" : ""}`} value={departmentId} disabled={!!editing} onChange={(e) => setDepartmentId(e.target.value)}>
+                <select id="mt-org" className={`form-select form-select-sm${submitted && unitMissing ? " is-invalid" : ""}`} value={departmentId} disabled={locked} onChange={(e) => setDepartmentId(e.target.value)}>
                   <option value="">Chọn Phòng / đơn vị</option>
-                  {(editing ? departments : departmentOptions).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                  {(locked ? departments : departmentOptions).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
                 </select>
               )}
               {submitted && unitMissing && <div className="invalid-feedback">{unit === "cell" ? "Hãy chọn tổ chức Đảng." : "Hãy chọn Phòng / đơn vị."}</div>}

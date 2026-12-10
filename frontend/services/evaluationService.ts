@@ -1016,6 +1016,8 @@ export interface EvaluationMeetingDto {
   outcomeContent: string;
   voteCountingContent: string;
   voteSummaries: EvaluationMeetingVoteSummaryDto[];
+  /** Đã có kết quả kiểm phiếu hoặc được hồ sơ chọn: không đổi hội nghị, đơn vị, không xóa. */
+  inUse?: boolean;
 }
 
 export interface SaveEvaluationMeetingRequestDto {
@@ -1024,6 +1026,8 @@ export interface SaveEvaluationMeetingRequestDto {
   partyCellId?: string;
   departmentId?: string;
   stage?: string;
+  /** Khi sửa: đổi hội nghị, đơn vị theo các trường trên (biên bản chưa dùng). */
+  changeScope?: boolean;
   formCode: string;
   meetingType: string;
   location: string;
@@ -1483,6 +1487,11 @@ export const evaluationService = {
   async getMeetings(periodId: string, partyCellId?: string): Promise<EvaluationMeetingDto[]> {
     const query = partyCellId ? `periodId=${periodId}&partyCellId=${partyCellId}` : `periodId=${periodId}`;
     return request<EvaluationMeetingDto[]>(`/evaluations/meetings?${query}`);
+  },
+
+  /** Biên bản chọn được cho hồ sơ: đúng bước, đơn vị của biên bản bao gồm hồ sơ. */
+  async getRecordMeetings(recordId: string, stage: string): Promise<EvaluationMeetingDto[]> {
+    return request<EvaluationMeetingDto[]>(`/evaluations/records/${recordId}/meetings?stage=${encodeURIComponent(stage)}`);
   },
 
   async createMeeting(dto: SaveEvaluationMeetingRequestDto): Promise<EvaluationMeetingDto> {

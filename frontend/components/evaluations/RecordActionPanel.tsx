@@ -685,9 +685,8 @@ function ProposalForm({ record, criteria, busy, stage, submitText, extra, onSubm
   useEffect(() => {
     if (!showMeetings) return;
     evaluationService
-      .getMeetings(record.periodId)
-      .then((list) => {
-        const usable = list.filter((m) => !m.stage || m.stage === stage);
+      .getRecordMeetings(record.id, stage)
+      .then((usable) => {
         setMeetings(usable);
         // Biên bản đã có kết quả kiểm phiếu của hồ sơ → chọn sẵn.
         const own = usable.find((m) => m.voteSummaries?.some((v) => v.recordId === record.id));

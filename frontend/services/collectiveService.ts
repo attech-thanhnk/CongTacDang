@@ -143,4 +143,8 @@ export const collectiveService = {
   updateMeeting(id: string, dto: SaveMeetingRecord): Promise<MeetingRecord> {
     return request<MeetingRecord>(`/evaluations/meetings/${id}`, { method: "PUT", body: JSON.stringify(dto) });
   },
+
+  deleteMeeting(id: string): Promise<void> {
+    return request<void>(`/evaluations/meetings/${id}`, { method: "DELETE" });
+  },
 };

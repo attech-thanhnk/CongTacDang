@@ -45,7 +45,7 @@ type Editor<T> = { item: T | null } | null;
 export default function CollectiveEvaluationsPage() {
   const { hasPermission, loading: authLoading } = useAuth();
   const { periodId, period, loading: periodLoading } = usePeriod();
-  const { toast } = useToast();
+  const { toast, confirm } = useToast();
   const showError = toast.error;
   const showSuccess = toast.success;
   const [branches, setBranches] = useState<BranchItem[]>([]);
@@ -193,6 +193,19 @@ export default function CollectiveEvaluationsPage() {
     return { primary: exports.slice(0, 1), menu: exports.slice(1) };
   };
 
+  const removeMeeting = (meeting: MeetingRecord) =>
+    confirm({
+      title: "Xóa biên bản",
+      message: `Xóa biên bản ${meeting.formCode === "M13" ? "Mẫu 13" : "Mẫu 12"} của ${meeting.partyCellName || meeting.departmentName || "cấp Công ty"}? Biên bản chưa dùng cho hồ sơ nào.`,
+      confirmText: "Xóa",
+      isDanger: true,
+      onConfirm: () => run(`${meeting.id}-delete`, async () => {
+        await collectiveService.deleteMeeting(meeting.id);
+        showSuccess("Đã xóa biên bản hội nghị.");
+        await reload();
+      }, "Xóa biên bản không thành công."),
+    });
+
   const meetingActions = (meeting: MeetingRecord): { primary: RowAction[]; menu: RowAction[] } => {
     const exports: RowAction[] = [];
     if (meeting.formCode === "M12") {
@@ -206,6 +219,9 @@ export default function CollectiveEvaluationsPage() {
       exports.push({ key: "13p", label: "Tải Mẫu 13 (PDF)", icon: "fa-file-pdf", onClick: () => exportMeeting(meeting, "13", "pdf") });
     }
     if (canManageMeeting) {
+      // Chỉ xóa được biên bản chưa dùng cho hồ sơ nào (lập nhầm).
+      if (!meeting.inUse)
+        exports.push({ key: "delete", label: "Xóa biên bản", icon: "fa-trash", danger: true, onClick: () => removeMeeting(meeting) });
       return { primary: [{ key: "edit", label: "Sửa", icon: "fa-pen", onClick: () => setMeetingEditor({ item: meeting }) }], menu: exports };
     }
     return { primary: exports.slice(0, 1), menu: exports.slice(1) };

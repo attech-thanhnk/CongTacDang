@@ -266,4 +266,10 @@ public interface IEvaluationMeetingRepository
 
     /// <summary>Được theo dõi; lưu bằng <c>IUnitOfWork</c>.</summary>
     Task<EvaluationMeeting?> GetForUpdateAsync(Guid id);
+
+    /// <summary>Biên bản được hồ sơ chọn ở bước đề xuất của tập thể hoặc quyết định.</summary>
+    Task<HashSet<Guid>> GetReferencedIdsAsync(IReadOnlyCollection<Guid> meetingIds);
+
+    /// <summary>Xóa mềm; lưu bằng <c>IUnitOfWork</c>.</summary>
+    void Remove(EvaluationMeeting meeting);
 }
