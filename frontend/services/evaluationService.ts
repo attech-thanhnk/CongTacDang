@@ -1436,6 +1436,13 @@ export const evaluationService = {
     return withConflictHandling(action, () => post<EvaluationRecordDto>(`/evaluations/records/${recordId}/${path}`, body));
   },
 
+  /** Lưu nháp danh mục sản phẩm: hồ sơ giữ nguyên bước, dòng trống bị bỏ; trả hồ sơ với phiên bản mới. */
+  async saveTasksDraft(recordId: string, version: number, payload: Record<string, unknown>): Promise<EvaluationRecordDto> {
+    return withConflictHandling("SaveTasksDraft", () =>
+      post<EvaluationRecordDto>(`/evaluations/records/${recordId}/tasks/draft`, { ...payload, version })
+    );
+  },
+
   /** Hồ sơ giữ nguyên bước; trả hồ sơ với phiên bản mới. */
   async saveSelfScoreDraft(recordId: string, version: number, payload: Record<string, unknown>): Promise<EvaluationRecordDto> {
     return withConflictHandling("SaveSelfScoreDraft", () =>

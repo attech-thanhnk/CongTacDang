@@ -12,7 +12,7 @@ Mục đích: một nhóm nhỏ dùng hệ thống đúng vai trò thật của 
 | Phòng KH-KD | Lê Mai Duy | `duy.lm` | Trưởng phòng, Bí thư chi bộ: được đánh giá, duyệt danh mục Phó phòng, Chi bộ xác nhận |
 | | Nguyễn Thị Anh Đào | `dao.nta` | Phó phòng, Phó Bí thư, thư ký phòng: được đánh giá, ghi đề xuất tập thể |
 | | Nguyễn Bình Trung | `trung.nb` | Phó phòng: được đánh giá |
-| TT Bảo đảm kỹ thuật | Nguyễn Minh Tuấn | `tuan.nm` | Trưởng trung tâm: duyệt danh mục, đề xuất mức cho Đội trưởng |
+| TT Bảo đảm kỹ thuật | Nguyễn Minh Tuấn | `tuan.nm` | Phó Trưởng trung tâm phụ trách: gửi danh mục, đề xuất mức cho Đội trưởng |
 | | Lâm Văn Hiển, Đỗ Hùng Vương | `hien.lv`, `vuong.dh` | Phó Trưởng trung tâm: được đánh giá |
 | | Nguyễn Tuấn Cường | `cuong.nt` | Đội trưởng, Bí thư chi bộ: được đánh giá |
 | | Nguyễn Xuân Hưng | `hung.nx` | Đội trưởng, Phó Bí thư chi bộ: Chi bộ xác nhận cho Đội trưởng Cường |

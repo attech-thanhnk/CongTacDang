@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -22,6 +22,9 @@ namespace CongTacDang.Application.Services;
 public interface IEvaluationWorkflowService
 {
     Task<EvaluationRecordDto> SubmitTasksAsync(Guid recordId, SubmitTasksRequestDto request, CancellationToken ct = default);
+
+    /// <summary>Cùng điều kiện như nộp danh mục nhưng không chuyển bước, không ghi lịch sử; chỉ kiểm định dạng, không bắt buộc nhập đủ.</summary>
+    Task<EvaluationRecordDto> SaveTasksDraftAsync(Guid recordId, SubmitTasksRequestDto request, CancellationToken ct = default);
 
     /// <summary>Chờ cấp trên duyệt danh mục ngoài hệ thống: chủ hồ sơ hoặc <c>evaluation.tasks.proxy</c> sửa danh mục cho khớp kết quả duyệt, không chuyển bước.</summary>
     Task<EvaluationRecordDto> UpdateTasksAsync(Guid recordId, SubmitTasksRequestDto request, CancellationToken ct = default);
@@ -137,14 +140,34 @@ public sealed class EvaluationWorkflowService : IEvaluationWorkflowService
             return "Nộp danh mục sản phẩm.";
         }, ct);
 
-    /// <summary>Kiểm hợp lệ như lúc đăng ký rồi thay toàn bộ danh mục của hồ sơ.</summary>
-    private async Task ReplaceRegisteredTasksAsync(EvaluationRecord record, CriteriaSnapshot criteria, List<TaskInputDto>? input, CancellationToken ct)
+    /// <inheritdoc />
+    public Task<EvaluationRecordDto> SaveTasksDraftAsync(Guid recordId, SubmitTasksRequestDto request, CancellationToken ct = default) =>
+        ExecuteAsync(recordId, request, WorkflowActions.SubmitTasks, null, async ctx =>
+        {
+            await ReplaceRegisteredTasksAsync(ctx.Record, RequireCriteria(ctx), request.Tasks, ct, draft: true);
+            return null;
+        }, ct, draft: true);
+
+    /// <summary>
+    /// Kiểm hợp lệ như lúc đăng ký rồi thay toàn bộ danh mục của hồ sơ.
+    /// <paramref name="draft"/> = lưu nháp: bỏ dòng trống, không bắt buộc nhập đủ số sản phẩm, tổng trọng số và các ô; vẫn kiểm định dạng.
+    /// </summary>
+    private async Task ReplaceRegisteredTasksAsync(EvaluationRecord record, CriteriaSnapshot criteria, List<TaskInputDto>? input, CancellationToken ct, bool draft = false)
     {
         var tasks = input ?? new List<TaskInputDto>();
-        var error = EvaluationScoring.ValidateTaskRegistration(tasks.Select(t => t.Weight).ToList(), criteria.Content.Parameters);
-        if (error != null)
-            throw new ValidationException(error);
-        ValidateTaskRows(tasks, criteria.Content);
+        if (draft)
+        {
+            tasks = tasks.Where(t => !IsBlankTask(t)).ToList();
+            if (tasks.Count > criteria.Content.Parameters.MaxTasks)
+                throw new ValidationException($"Lưu nháp không thành công: danh mục có tối đa {criteria.Content.Parameters.MaxTasks} sản phẩm.");
+        }
+        else
+        {
+            var error = EvaluationScoring.ValidateTaskRegistration(tasks.Select(t => t.Weight).ToList(), criteria.Content.Parameters);
+            if (error != null)
+                throw new ValidationException(error);
+        }
+        ValidateTaskRows(tasks, criteria.Content, requireAll: !draft);
         if (ProductCodes.FindDuplicate(tasks.Select(t => t.ProductCode)) is { } duplicate)
             throw new ValidationException($"Lưu danh mục không thành công: mã sản phẩm {duplicate} bị trùng.");
 
@@ -159,7 +182,7 @@ public sealed class EvaluationWorkflowService : IEvaluationWorkflowService
             Id = Guid.NewGuid(),
             RecordId = record.Id,
             TaskOrder = order++,
-            TaskName = t.TaskName!.Trim(),
+            TaskName = t.TaskName?.Trim() ?? string.Empty,
             TargetOutput = t.TargetOutput?.Trim() ?? string.Empty,
             Weight = t.Weight,
             Deadline = t.Deadline.HasValue ? DateTime.SpecifyKind(t.Deadline.Value, DateTimeKind.Utc) : record.Period.EndDate,
@@ -167,9 +190,9 @@ public sealed class EvaluationWorkflowService : IEvaluationWorkflowService
             ProductCode = string.IsNullOrWhiteSpace(t.ProductCode) ? null : t.ProductCode.Trim(),
             Kind = ParseTaskKind(t.Kind),
             Role = ParseTaskRole(t.Role),
-            ExceedCriteria = t.ExceedCriteria!.Trim(),
-            EvidenceSource = t.EvidenceSource!.Trim(),
-            Confirmer = t.Confirmer!.Trim(),
+            ExceedCriteria = t.ExceedCriteria?.Trim() ?? string.Empty,
+            EvidenceSource = t.EvidenceSource?.Trim() ?? string.Empty,
+            Confirmer = t.Confirmer?.Trim() ?? string.Empty,
             AttachmentId = t.AttachmentId,
             CriteriaA_Ratio = 1.0,
             CriteriaB_Ratio = 1.0,
@@ -2044,7 +2067,8 @@ public sealed class EvaluationWorkflowService : IEvaluationWorkflowService
     /// Đủ các cột bắt buộc của Mẫu 01; loại việc khi đăng ký chỉ trọng tâm / thường xuyên; trục thuộc bộ tiêu chí của kỳ.
     /// Mã SP, thời hạn không bắt buộc (trống = ngày cuối kỳ).
     /// </summary>
-    private static void ValidateTaskRows(IReadOnlyList<TaskInputDto> tasks, CriteriaSetContent criteria)
+    /// <summary><paramref name="requireAll"/> = false (lưu nháp): ô trống được bỏ qua, ô đã nhập vẫn phải đúng định dạng.</summary>
+    private static void ValidateTaskRows(IReadOnlyList<TaskInputDto> tasks, CriteriaSetContent criteria, bool requireAll = true)
     {
         for (var i = 0; i < tasks.Count; i++)
         {
@@ -2059,12 +2083,12 @@ public sealed class EvaluationWorkflowService : IEvaluationWorkflowService
             if (string.IsNullOrWhiteSpace(t.ExceedCriteria)) missing.Add("tiêu chí vượt chuẩn");
             if (string.IsNullOrWhiteSpace(t.EvidenceSource)) missing.Add("nguồn minh chứng");
             if (string.IsNullOrWhiteSpace(t.Confirmer)) missing.Add("thẩm quyền xác nhận");
-            if (missing.Count > 0)
+            if (missing.Count > 0 && requireAll)
                 throw new ValidationException($"{row}: chưa nhập {string.Join(", ", missing)}.");
 
-            if (ParseTaskKind(t.Kind) is not (TaskKind.TrongTam or TaskKind.ThuongXuyen))
+            if ((requireAll || !string.IsNullOrWhiteSpace(t.Kind)) && ParseTaskKind(t.Kind) is not (TaskKind.TrongTam or TaskKind.ThuongXuyen))
                 throw new ValidationException($"{row}: loại việc khi đăng ký là \"Trọng tâm\" hoặc \"Thường xuyên\" (việc đột xuất ghi nhận trong kỳ).");
-            if (ParseTaskRole(t.Role) == null)
+            if ((requireAll || !string.IsNullOrWhiteSpace(t.Role)) && ParseTaskRole(t.Role) == null)
                 throw new ValidationException($"{row}: vai trò là \"Chủ trì\" hoặc \"Phối hợp\".");
             if (!string.IsNullOrWhiteSpace(t.AxisCode) && criteria.FindAxis(t.AxisCode) == null)
                 throw new ValidationException($"{row}: trục kết quả \"{t.AxisCode.Trim()}\" không có trong bộ tiêu chí của kỳ "
@@ -2078,6 +2102,12 @@ public sealed class EvaluationWorkflowService : IEvaluationWorkflowService
             Trim(t.Confirmer, 500, $"{row}: thẩm quyền xác nhận");
         }
     }
+
+    /// <summary>Dòng chưa nhập gì (giao diện dựng sẵn đủ số dòng tối thiểu).</summary>
+    private static bool IsBlankTask(TaskInputDto t) =>
+        t.Weight == 0 && t.AttachmentId == null
+        && new[] { t.TaskName, t.TargetOutput, t.AxisCode, t.ProductCode, t.Kind, t.Role, t.ExceedCriteria, t.EvidenceSource, t.Confirmer }
+            .All(string.IsNullOrWhiteSpace);
 
     private static TaskKind? ParseTaskKind(string? value) =>
         Enum.TryParse<TaskKind>(value?.Trim(), true, out var kind) && Enum.IsDefined(kind) ? kind : null;

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useId, useMemo, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   APPRAISAL_LEVELS,
@@ -22,6 +22,7 @@ import {
   ExcellenceConditionsDto,
   GRADE_CAP_OPTIONS,
   evaluationService,
+  isConcurrencyConflict,
   exceedsGradeCap,
   gradeConditionWarnings,
   latestProposedGrade,
@@ -49,6 +50,9 @@ import {
   roundScore,
 } from "@/services/criteriaService";
 import { PublicOrganizationInfo, useOrganizationInfo } from "@/services/organizationSettingsService";
+import { useToast } from "@/contexts/ToastContext";
+import { errorMessage } from "@/components/admin/adminUtils";
+import { timeOf, useLeaveGuard } from "@/components/evaluations/useLeaveGuard";
 import styles from "./record.module.css";
 
 interface Props {
@@ -188,7 +192,7 @@ function ActionForm({ record, criteria, action, step, busy, onSubmit, extra, onA
     case "RecordExternal":
       return <ExternalResultForm record={record} step={step} busy={busy} extra={extra} onSubmit={(payload) => onSubmit(action, payload, step)} />;
     case "SubmitTasks":
-      return <TasksForm record={record} criteria={criteria} busy={busy} onSubmit={(payload) => onSubmit(action, payload)} />;
+      return <TasksForm record={record} criteria={criteria} busy={busy} draftable onSubmit={(payload) => onSubmit(action, payload)} />;
     case "UpdateTasks":
       return <UpdateTasksForm record={record} criteria={criteria} busy={busy} onSubmit={(payload) => onSubmit(action, payload)} />;
     case "SubmitSelfScore":
@@ -937,7 +941,8 @@ function ExternalResultForm({ record, step, busy, extra, onSubmit }: { record: E
   );
 }
 
-function TasksForm({ record, criteria, busy, onSubmit, submitText = "Nộp danh mục", submitIcon = "fa-paper-plane", onCancel }: { record: EvaluationRecordDto; criteria: CriteriaSnapshot | null; busy: boolean; onSubmit: (p: Record<string, unknown>) => void; submitText?: string; submitIcon?: string; onCancel?: () => void }) {
+/** `draftable`: có nút Lưu nháp và cảnh báo rời trang khi còn thay đổi chưa lưu (chỉ khi đăng ký, không khi cập nhật theo cấp trên duyệt). */
+function TasksForm({ record, criteria, busy, onSubmit, submitText = "Nộp danh mục", submitIcon = "fa-paper-plane", onCancel, draftable = false }: { record: EvaluationRecordDto; criteria: CriteriaSnapshot | null; busy: boolean; onSubmit: (p: Record<string, unknown>) => void; submitText?: string; submitIcon?: string; onCancel?: () => void; draftable?: boolean }) {
   const axes = criteria?.content.axes ?? [];
   const p = criteria?.content.parameters;
   const blank = (): TaskInputDto => ({
@@ -960,11 +965,50 @@ function TasksForm({ record, criteria, busy, onSubmit, submitText = "Nộp danh 
 
   const setMore = (index: number, open: boolean) => setMoreOpen((list) => tasks.map((_, i) => (i === index ? open : !!list[i])));
 
+  const { toast } = useToast();
+  const payloadOf = (list: TaskInputDto[]) => ({
+    tasks: list.map((t) => ({ ...t, deadline: t.deadline || null, axisCode: t.axisCode || null, productCode: t.productCode || null })),
+  });
+  // Thay đổi chưa lưu so với lần lưu gần nhất; phiên bản sau lần lưu nháp dùng cho lần lưu/nộp tiếp theo (trang chưa tải lại hồ sơ).
+  const snapshot = JSON.stringify(tasks);
+  const [savedSnapshot, setSavedSnapshot] = useState(snapshot);
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [draftVersion, setDraftVersion] = useState<{ base?: number; next?: number } | null>(null);
+  const currentVersion = draftVersion && draftVersion.base === record.version ? draftVersion.next : record.version;
+  const submittedRef = useRef(false);
+  const dirty = draftable && snapshot !== savedSnapshot;
+  useLeaveGuard(dirty && !submittedRef.current, "Rời trang đăng ký sản phẩm", "Danh mục sản phẩm có thay đổi chưa lưu. Rời trang và bỏ các thay đổi này?");
+
+  const saveDraft = async () => {
+    setSaving(true);
+    try {
+      const saved = await evaluationService.saveTasksDraft(record.id, currentVersion ?? 0, payloadOf(tasks));
+      setDraftVersion({ base: record.version, next: saved.version });
+      // Máy chủ bỏ dòng trống và tự đánh mã sản phẩm: chép mã về dòng tương ứng để lần lưu sau không đánh mã mới.
+      const codes = [...saved.tasks].sort((a, b) => a.taskOrder - b.taskOrder).map((t) => t.productCode ?? "");
+      let k = 0;
+      const next = tasks.map((t) => (isBlankTask(t) ? t : { ...t, productCode: t.productCode || codes[k++] || "" }));
+      setTasks(next);
+      setSavedSnapshot(JSON.stringify(next));
+      const now = new Date();
+      setSavedAt(now);
+      toast.success(`Đã lưu nháp lúc ${timeOf(now)}.`);
+    } catch (error: unknown) {
+      if (!isConcurrencyConflict(error)) toast.error(errorMessage(error, "Lưu nháp không thành công."));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        onSubmit({ tasks: tasks.map((t) => ({ ...t, deadline: t.deadline || null, axisCode: t.axisCode || null, productCode: t.productCode || null })) });
+        const payload: Record<string, unknown> = payloadOf(tasks);
+        if (draftable && currentVersion != null && currentVersion !== record.version) payload.version = currentVersion;
+        submittedRef.current = true;
+        onSubmit(payload);
       }}
       // Ô bắt buộc nằm trong phần chi tiết đang gập: mở ra ngay để trình duyệt đưa con trỏ tới ô thiếu.
       onInvalidCapture={(e) => {
@@ -1070,9 +1114,21 @@ function TasksForm({ record, criteria, busy, onSubmit, submitText = "Nộp danh 
           </span>
           {p && <span className="small text-secondary">· {p.minTasks}–{p.maxTasks} sản phẩm</span>}
         </div>
-        <div className="d-flex gap-2">
+        <div className="d-flex flex-wrap gap-2 align-items-center">
+          {draftable && (savedAt || dirty) && (
+            <span className="small text-secondary" aria-live="polite">
+              {savedAt ? `Đã lưu lúc ${timeOf(savedAt)}` : null}
+              {savedAt && dirty ? " · " : null}
+              {dirty ? "Có thay đổi chưa lưu" : null}
+            </span>
+          )}
           {onCancel && <button type="button" className="btn btn-outline-secondary" disabled={busy} onClick={onCancel}>Hủy</button>}
-          <button type="submit" className="btn btn-primary" disabled={busy}><i className={`fa-solid ${submitIcon} me-1`} aria-hidden="true" />{submitText}</button>
+          {draftable && (
+            <button type="button" className="btn btn-outline-secondary" disabled={busy || saving} onClick={saveDraft}>
+              {saving ? <span className="spinner-border spinner-border-sm me-1" /> : <i className="fa-solid fa-floppy-disk me-1" aria-hidden="true" />}Lưu nháp
+            </button>
+          )}
+          <button type="submit" className="btn btn-primary" disabled={busy || saving}><i className={`fa-solid ${submitIcon} me-1`} aria-hidden="true" />{submitText}</button>
         </div>
       </div>
     </form>
@@ -1095,6 +1151,11 @@ function UpdateTasksForm({ record, criteria, busy, onSubmit }: { record: Evaluat
 }
 
 export default RecordActionPanel;
+
+/** Dòng chưa nhập gì: máy chủ bỏ khi lưu nháp (cùng quy tắc). */
+const isBlankTask = (t: TaskInputDto) =>
+  !Number(t.weight) && !t.attachmentId
+  && [t.taskName, t.targetOutput, t.axisCode, t.productCode, t.kind, t.role, t.exceedCriteria, t.evidenceSource, t.confirmer].every((v) => !v?.trim());
 
 /** Sản phẩm đã có dữ liệu ở phần "Thêm chi tiết". */
 const hasTaskDetails = (t: TaskInputDto) => !!(t.exceedCriteria || t.evidenceSource || t.confirmer);

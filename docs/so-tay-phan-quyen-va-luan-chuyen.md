@@ -114,8 +114,8 @@ Hệ thống thông tin đánh giá cán bộ quản lý tách biệt độc l�
 | **TT Bay KTHC** | `kien.nt` | Nguyễn Trung Kiên | Phó Trưởng trung tâm (`M26`), Phó BT CB (`M23`) | `co-so` | - Chi bộ *(Chi bộ `CB-TTBKT`)*, Người được đánh giá |
 | **TT Huấn luyện CNS**<br>(`TTHL` / `CB-KTATCL`) | `loan.ttp` | Trần Thị Phương Loan | Trưởng trung tâm (`M26`), Đảng ủy viên (`M18`, tại `DU`) | `co-so` | - Lãnh đạo đơn vị *(Đơn vị `TTHL`)*<br>- Cơ quan chuyên môn *(Đơn vị `TTHL`)*<br>- Cấp ủy viên, Người được đánh giá |
 | **TT Huấn luyện CNS** | `loan.nt` | Nguyễn Tố Loan | Phó Trưởng trung tâm (`M26`) | `co-so` | - Người được đánh giá |
-| **TT Bảo đảm kỹ thuật**<br>(`TTBDKT` / `DBBP`) | `tuan.nm` | Nguyễn Minh Tuấn | Quyền Trưởng trung tâm (`M26`, tại `TTBDKT`) | `co-so` | - Lãnh đạo đơn vị *(Đơn vị `TTBDKT`)*<br>- Người được đánh giá |
-| **TT Bảo đảm kỹ thuật** | `hien.lv` | Lâm Văn Hiển | Phó Trưởng trung tâm (`M26`), Bí thư ĐBBP (`M20`), UV UBKT (`M19`) | `co-so` | - Chi bộ *(Đảng bộ bộ phận `DBBP`)*<br>- Người được đánh giá |
+| **TT Bảo đảm kỹ thuật**<br>(`TTBDKT` / `DBBP`) | `tuan.nm` | Nguyễn Minh Tuấn | Phó Trưởng trung tâm phụ trách (`M26`, tại `TTBDKT`) | `co-so` | - Lãnh đạo đơn vị *(Đơn vị `TTBDKT`)*<br>- Người được đánh giá |
+| **TT Bảo đảm kỹ thuật** | `hien.lv` | Lâm Văn Hiển | Phó Trưởng trung tâm (`M26`), Phó Bí thư ĐBBP (`M21`), UV UBKT (`M19`) | `co-so` | - Chi bộ *(Đảng bộ bộ phận `DBBP`)*<br>- Người được đánh giá |
 | **TT Bảo đảm kỹ thuật** | `vuong.dh` | Đỗ Hùng Vương | Phó Trưởng trung tâm (`M26`) | `co-so` | - Người được đánh giá |
 
 ### 4. Khối Đài trưởng, Đội trưởng, Trạm trưởng giữ chức vụ Bí thư, Phó Bí thư Chi bộ trực thuộc Đảng bộ bộ phận (`bi-thu-nhan-vien`)

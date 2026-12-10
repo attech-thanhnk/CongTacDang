@@ -23,6 +23,8 @@ Cách làm:
 5. Kiểm tra dòng Tổng trọng số ở chân khung bằng số tối đa (ví dụ 70 / 70).
 6. Bấm **Nộp danh mục**, rồi bấm **Đồng ý**.
 
+Chưa nhập xong thì bấm **Lưu nháp**; lần sau mở lại hồ sơ, danh mục còn nguyên. Dòng chưa nhập gì không được lưu.
+
 | Ô | Ghi gì |
 |---|---|
 | Tên sản phẩm, công việc | Tên sản phẩm cần hoàn thành trong quý |

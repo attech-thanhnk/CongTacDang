@@ -10,7 +10,7 @@ Mọi người đọc [Hướng dẫn chung](huong-dan-chung.md) trước. Tìm 
 | Lê Mai Duy (Trưởng phòng KH-KD, Bí thư chi bộ) | `duy.lm` | [Người được đánh giá](can-bo.md), [Lãnh đạo đơn vị](lanh-dao-don-vi.md), [Chi bộ](chi-bo.md) |
 | Nguyễn Thị Anh Đào (Phó phòng KH-KD, Phó Bí thư, thư ký phòng) | `dao.nta` | [Người được đánh giá](can-bo.md), [Thư ký hội nghị](thu-ky.md) |
 | Nguyễn Bình Trung (Phó phòng KH-KD) | `trung.nb` | [Người được đánh giá](can-bo.md) |
-| Nguyễn Minh Tuấn (Trưởng TT Bảo đảm kỹ thuật) | `tuan.nm` | [Lãnh đạo đơn vị](lanh-dao-don-vi.md) |
+| Nguyễn Minh Tuấn (Phó Trưởng TT Bảo đảm kỹ thuật phụ trách) | `tuan.nm` | [Lãnh đạo đơn vị](lanh-dao-don-vi.md) |
 | Lâm Văn Hiển, Đỗ Hùng Vương (Phó Trưởng trung tâm) | `hien.lv`, `vuong.dh` | [Người được đánh giá](can-bo.md) |
 | Nguyễn Tuấn Cường (Đội trưởng, Bí thư chi bộ) | `cuong.nt` | [Người được đánh giá](can-bo.md) |
 | Nguyễn Xuân Hưng (Đội trưởng, Phó Bí thư chi bộ) | `hung.nx` | [Chi bộ](chi-bo.md) |

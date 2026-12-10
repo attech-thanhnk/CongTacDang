@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   AxisReport,
   EvaluationRecordDto,
@@ -33,6 +32,7 @@ import { useToast } from "@/contexts/ToastContext";
 import { TaskChangeMark } from "@/components/evaluations/TaskChangeRequests";
 import { EvidenceFiles, evidenceSlot, useRecordEvidence } from "@/components/evaluations/EvidenceFiles";
 import { errorMessage } from "@/components/admin/adminUtils";
+import { timeOf, useLeaveGuard } from "@/components/evaluations/useLeaveGuard";
 import styles from "./record.module.css";
 
 /** Ô điểm để trống ("") cho tới khi cán bộ tự nhập — không điền sẵn mức tối đa. */
@@ -56,59 +56,6 @@ interface Props {
 }
 
 const LEAVE_MESSAGE = "Phiếu tự chấm có thay đổi chưa lưu. Rời trang và bỏ các thay đổi này?";
-
-const timeOf = (date: Date) => date.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
-
-/**
- * Cảnh báo rời trang khi chưa lưu: `beforeunload` khi đóng tab; click `<a>` trong ứng dụng chặn ở pha capture
- * (trước khi Next.js điều hướng) rồi hỏi bằng hộp xác nhận của ứng dụng. Không bắt được `router.push` hay nút Back.
- */
-function useLeaveGuard(dirty: boolean) {
-  const dirtyRef = useRef(dirty);
-  dirtyRef.current = dirty;
-  const { confirm } = useToast();
-  const router = useRouter();
-  const confirmRef = useRef(confirm);
-  confirmRef.current = confirm;
-  const routerRef = useRef(router);
-  routerRef.current = router;
-
-  useEffect(() => {
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (!dirtyRef.current) return;
-      e.preventDefault();
-      e.returnValue = "";
-    };
-    const onClick = (e: MouseEvent) => {
-      if (!dirtyRef.current || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      const anchor = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
-      if (!anchor || (anchor.target && anchor.target !== "_self") || anchor.hasAttribute("download")) return;
-      const url = new URL(anchor.href, window.location.href);
-      // Liên kết ra ngoài ứng dụng tải lại toàn trang → đã có beforeunload; liên kết cùng trang (#mục) không rời phiếu.
-      if (url.origin !== window.location.origin) return;
-      if (url.pathname === window.location.pathname && url.search === window.location.search) return;
-      e.preventDefault();
-      e.stopPropagation();
-      const target = url.pathname + url.search + url.hash;
-      confirmRef.current({
-        title: "Rời phiếu tự chấm",
-        message: LEAVE_MESSAGE,
-        confirmText: "Rời trang",
-        cancelText: "Ở lại",
-        onConfirm: () => {
-          dirtyRef.current = false;
-          routerRef.current.push(target);
-        },
-      });
-    };
-    window.addEventListener("beforeunload", onBeforeUnload);
-    document.addEventListener("click", onClick, true);
-    return () => {
-      window.removeEventListener("beforeunload", onBeforeUnload);
-      document.removeEventListener("click", onClick, true);
-    };
-  }, []);
-}
 
 /** Phiếu tự chấm dựng từ bộ tiêu chí của kỳ, nhập kèm Mẫu 09C/9D khi kỳ áp dụng; tổng chỉ tạm tính, máy chủ tính lại. */
 export function SelfScoreForm({ record, criteria, busy, onSubmit }: Props) {
@@ -183,7 +130,7 @@ function SelfScoreFormInner({ record, criteria, busy, onSubmit }: Props & { crit
   const initialSubmittedAt = useRef(record.selfScoredAt ?? null);
   const submitted = !!record.selfScoredAt && record.selfScoredAt !== initialSubmittedAt.current;
   const dirty = !submitted && snapshot !== savedSnapshot;
-  useLeaveGuard(dirty);
+  useLeaveGuard(dirty, "Rời phiếu tự chấm", LEAVE_MESSAGE);
 
   const setItem = (code: string, change: Partial<GeneralItemScore>) => setGeneral({ ...general, [code]: { ...general[code], ...change } });
   const toInput = (raw: string): ScoreInput => (raw === "" ? "" : Number(raw));

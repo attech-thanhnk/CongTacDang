@@ -22,7 +22,8 @@ function TimelineDetail({ timeline, onClose }: { timeline: PeriodTimelineDto; on
             <tr>
               <th scope="col">Bước</th>
               {timeline.profiles.map((p) => (
-                <th key={p.code} scope="col">
+                // Tên diện dài: cho xuống dòng để bảng không tràn hộp
+                <th key={p.code} scope="col" style={{ whiteSpace: "normal", minWidth: "8rem" }}>
                   {p.name}
                   {p.isMine && <span className="tag t-info ms-2">Của bạn</span>}
                 </th>

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -119,6 +119,12 @@ public class EvaluationController : ControllerBase
     [RequirePermission(PermissionCodes.EvaluationSelf)]
     public Task<IActionResult> SubmitTasks(Guid id, [FromBody] SubmitTasksRequestDto dto, CancellationToken ct) =>
         Run(() => _workflow.SubmitTasksAsync(id, dto, ct), "Đã nộp danh mục sản phẩm.");
+
+    /// <summary>B1_REGISTER — chủ hồ sơ lưu nháp danh mục sản phẩm (không chuyển bước, không bắt buộc nhập đủ).</summary>
+    [HttpPost("records/{id:guid}/tasks/draft")]
+    [RequirePermission(PermissionCodes.EvaluationSelf)]
+    public Task<IActionResult> SaveTasksDraft(Guid id, [FromBody] SubmitTasksRequestDto dto, CancellationToken ct) =>
+        Run(() => _workflow.SaveTasksDraftAsync(id, dto, ct), "Đã lưu nháp danh mục sản phẩm.");
 
     /// <summary>B1_APPROVE do cấp trên thực hiện — chủ hồ sơ hoặc người cập nhật thay sửa danh mục cho khớp kết quả duyệt.</summary>
     [HttpPost("records/{id:guid}/tasks/update")]
