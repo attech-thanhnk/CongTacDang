@@ -212,6 +212,12 @@ public sealed class DynamicOrgIntegrationTests
         var partyPosition = positions.Single(p => p.GetProperty("positionName").GetString() == "Bí thư Đảng ủy").GetProperty("id").GetGuid();
         Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync($"/api/users/{x.Id}/positions/{partyPosition}/end", null)).StatusCode);
         Assert.Equal("CoSo", (await DataAsync(await admin.GetAsync($"/api/users/{x.Id}/approval-authority"))).GetProperty("effective").GetString());
+
+        // Kết thúc chức vụ chính → chức vụ còn lại thành chính, chức danh hiển thị đổi theo.
+        await AddPositionAsync(admin, x.Id, new { positionId = catalog["Phó Bí thư Chi bộ"], partyCellId = cellId, isPrimary = false, validFrom = from });
+        var headPosition = positions.Single(p => p.GetProperty("positionName").GetString() == "Trưởng phòng").GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync($"/api/users/{x.Id}/positions/{headPosition}/end", null)).StatusCode);
+        Assert.Equal("Phó Bí thư Chi bộ", (await DataAsync(await admin.GetAsync($"/api/users/{x.Id}"))).GetProperty("positionTitle").GetString());
     }
 
     // ===================== O2b: chức vụ dạng "Quyền" =====================

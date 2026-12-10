@@ -304,7 +304,8 @@ public sealed class PositionService : IPositionService
             if (next != null)
             {
                 next.IsPrimary = true;
-                ApplyPrimary(member, next, all);
+                // Truyền chức danh của chức vụ vừa kết thúc để chức danh mặc định đổi theo chức vụ chính mới.
+                ApplyPrimary(member, next, all, entity.Position != null ? PositionRules.DisplayName(entity) : null);
             }
         }
 

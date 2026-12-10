@@ -16,7 +16,8 @@ Mọi người đọc [Hướng dẫn chung](huong-dan-chung.md) trước. Tìm 
 | Nguyễn Xuân Hưng (Đội trưởng, Phó Bí thư chi bộ) | `hung.nx` | [Chi bộ](chi-bo.md) |
 | Nguyễn Phạm Quỳnh Trang (Trưởng phòng TC-KT, Bí thư chi bộ) | `trang.npq` | [Chi bộ](chi-bo.md) |
 | Uông Thị Thu Huyền | `huyen.utt` | [Chi bộ](chi-bo.md) |
-| Trần Thị Phương Loan, Chu Thị Phương Loan (Phòng TCCB-LĐ) | `loan.ttp`, `loan.ctp` | [Phòng TCCB-LĐ](tham-dinh.md) |
+| Trần Thị Phương Loan (Trưởng TT Huấn luyện CNS) | `loan.ttp` | [Người được đánh giá](can-bo.md), [Lãnh đạo đơn vị](lanh-dao-don-vi.md) |
+| Chu Thị Phương Loan (Phó Trưởng phòng phụ trách Phòng TCCB-LĐ) | `loan.ctp` | [Phòng TCCB-LĐ](tham-dinh.md), [Lãnh đạo đơn vị](lanh-dao-don-vi.md), [Thư ký hội nghị](thu-ky.md) |
 | Đinh Thế Hùng, Nguyễn Chí Long, Nguyễn Thanh Thảo (Văn phòng) | `hung.dt`, `long.nc`, `thao.nt` | [Văn phòng Đảng ủy](van-phong-dang-uy.md), [Thư ký hội nghị](thu-ky.md) |
 | Quản trị (CNTT) | `quantri` | [Quản trị](quan-tri.md) |
 

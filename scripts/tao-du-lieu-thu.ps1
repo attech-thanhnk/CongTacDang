@@ -88,7 +88,7 @@ if (-not $MatKhau -and -not $LamSach) {
 $Year = $Nam
 $Quarter = $Quy
 $PeriodName = "Đánh giá, xếp loại cán bộ Quý $(@('I', 'II', 'III', 'IV')[$Quy - 1])/$Nam"
-$ManagerUser = 'loan.ttp'
+$ManagerUser = 'loan.ctp'
 # Mỗi diện quyết định một trường hợp: cơ sở (Trưởng, Phó phòng), Phó Giám đốc, Bí thư chi bộ là nhân viên, cấp trên; nghia.tv: Chưa xếp loại
 $Evaluated = [ordered]@{
     'duy.lm' = 'co-so'; 'dao.nta' = 'co-so'; 'trung.nb' = 'co-so'; 'thanh.nn' = 'pho-giam-doc'
@@ -99,10 +99,10 @@ if ($KyCoSan -or $TaoKy) { $Evaluated = [ordered]@{}; $NotRated = @{} }
 # Chủ hồ sơ tự đăng ký, tự chấm nên phải có trong danh sách tài khoản (trừ người Chưa xếp loại)
 $Accounts = @(@($TaiKhoan) + @($Evaluated.Keys | Where-Object { -not $NotRated.ContainsKey($_) }) | Select-Object -Unique)
 # Không lập, không chốt biên bản có hồ sơ của chính mình
-$CalibrationPreparers = @('hoai.ntt', 'huong.ptt', 'loan.ctp', 'loan.ttp')
+$CalibrationPreparers = @('hoai.ntt', 'huong.ptt', 'loan.ctp')
 $CalibrationConcluders = @('anh.ntl', 'hien.nm', 'huong.nt', 'long.nc', 'hung.dt', 'thao.nt')
 # Lập biên bản họp tập thể bước 3a (vai trò Thư ký hội nghị phạm vi toàn Công ty)
-$MeetingSecretaries = @('hung.dt', 'long.nc', 'thao.nt', 'loan.ttp')
+$MeetingSecretaries = @('hung.dt', 'long.nc', 'thao.nt', 'loan.ctp')
 $script:Meetings = @{}
 $script:DecisionMeeting = $null
 $script:People = $null

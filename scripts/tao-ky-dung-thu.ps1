@@ -13,7 +13,7 @@ param(
     # Địa chỉ giao diện (API qua /api) hoặc backend trực tiếp
     [string]$ApiUrl = 'http://192.168.22.149:3001',
     # Người lập kỳ, cần quyền quản lý kỳ
-    [string]$TaiKhoan = 'loan.ttp',
+    [string]$TaiKhoan = 'loan.ctp',
     # Bỏ trống thì hỏi khi chạy
     [string]$MatKhau,
     [string]$Ten = 'Kỳ dùng thử',

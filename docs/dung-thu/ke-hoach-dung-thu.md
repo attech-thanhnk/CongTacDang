@@ -18,7 +18,8 @@ Mục đích: một nhóm nhỏ dùng hệ thống đúng vai trò thật của 
 | | Nguyễn Xuân Hưng | `hung.nx` | Đội trưởng, Phó Bí thư chi bộ: Chi bộ xác nhận cho Đội trưởng Cường |
 | Phòng TC-KT | Nguyễn Phạm Quỳnh Trang | `trang.npq` | Trưởng phòng, Bí thư chi bộ: Chi bộ xác nhận cho Phó Giám đốc Thành |
 | | Uông Thị Thu Huyền | `huyen.utt` | Chi bộ: xác nhận cho Phó Giám đốc Thành |
-| Phòng TCCB-LĐ | Trần Thị Phương Loan, Chu Thị Phương Loan | `loan.ttp`, `loan.ctp` | Lập, mở kỳ; cập nhật danh mục hồ sơ do cấp trên duyệt; thẩm định (điều kiện Hoàn thành xuất sắc, khống chế mức); lập biên bản họp thống nhất, phiếu kiểm tra |
+| TT Huấn luyện CNS | Trần Thị Phương Loan | `loan.ttp` | Trưởng trung tâm: được đánh giá, gửi danh mục của cán bộ trung tâm |
+| Phòng TCCB-LĐ | Chu Thị Phương Loan | `loan.ctp` | Phó Trưởng phòng phụ trách: gửi danh mục của cán bộ trong phòng; lập, mở kỳ; cập nhật danh mục hồ sơ do cấp trên duyệt; thẩm định (điều kiện Hoàn thành xuất sắc, khống chế mức); lập biên bản họp thống nhất, phiếu kiểm tra |
 | Văn phòng | Đinh Thế Hùng, Nguyễn Chí Long, Nguyễn Thanh Thảo | `hung.dt`, `long.nc`, `thao.nt` | Văn phòng Đảng ủy: chốt biên bản, quyết định, công bố, báo cáo; thư ký hội nghị. Người được gán Cán bộ giúp việc Đảng ủy: thử thêm lập Mẫu 06, 07, 08 |
 | CNTT | Quản trị | `quantri` | Cấp, mở khóa tài khoản; hỗ trợ người thử |
 
