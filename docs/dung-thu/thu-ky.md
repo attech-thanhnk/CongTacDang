@@ -26,7 +26,7 @@ Cách làm:
 | Ô | Ghi gì |
 |---|---|
 | Biểu mẫu | Mẫu 12 — Biên bản hội nghị hoặc Mẫu 13 — Biên bản kiểm phiếu |
-| Hội nghị | Tập thể lãnh đạo, quản lý (đề xuất) |
+| Hội nghị | Chọn Tập thể lãnh đạo, quản lý (đề xuất); ô này không chọn sẵn |
 | Đơn vị tổ chức | Phòng / đơn vị (rồi chọn đơn vị) hoặc Cấp Công ty, theo bảng bên dưới |
 | Căn cứ Quy chế làm việc của, Bắt đầu, Kết thúc, Địa điểm | Thông tin hội nghị |
 | Số được triệu tập, Số có mặt, Lý do vắng mặt | Thành phần; số vắng mặt tự tính |
@@ -36,7 +36,7 @@ Cách làm:
 
 | Hội nghị | Hồ sơ được xét | Đơn vị tổ chức |
 |---|---|---|
-| Tập thể lãnh đạo phòng, trung tâm | Cán bộ của đơn vị | Phòng / đơn vị |
+| Tập thể lãnh đạo phòng, trung tâm | Cán bộ của đơn vị; cán bộ các Đài, Đội, Trạm thuộc Trung tâm | Phòng / đơn vị; Đài, Đội, Trạm chọn Trung tâm |
 | Tập thể lãnh đạo Công ty | Chủ tịch, Giám đốc, Phó Giám đốc, Kiểm soát viên | Cấp Công ty |
 | Đảng ủy (quyết định) | Hồ sơ thuộc diện Đảng ủy quyết định | Tổ chức Đảng |
 
@@ -67,7 +67,8 @@ Sau khi xong: hồ sơ chuyển Phòng TCCB-LĐ thẩm định.
 ## B. Khi phát sinh
 
 - **In phiếu kín trắng (Mẫu 11) trước hội nghị:** vào menu **Báo cáo**, dòng Mẫu 11, bấm **Tải Word**; phiếu có danh sách cán bộ được xét. Đã lập biên bản thì có thể tải tại menu **Đánh giá tập thể**, thẻ **Biên bản hội nghị**, bấm **⋯** ở dòng biên bản, chọn **Tải Mẫu 11 phiếu trắng (Word)**.
-- **Sửa biên bản:** bấm **Sửa** ở dòng biên bản.
+- **Sửa biên bản:** bấm **Sửa** ở dòng biên bản. Biên bản chưa nhập số phiếu và chưa gắn vào hồ sơ nào thì đổi được Hội nghị, Đơn vị tổ chức.
+- **Lập nhầm biên bản:** biên bản chưa nhập số phiếu và chưa gắn vào hồ sơ nào thì bấm **⋯** ở dòng biên bản, chọn **Xóa biên bản**.
 - **Hội nghị Đảng ủy:** khi lập biên bản chọn Hội nghị là Đảng ủy/Chi ủy cơ sở (quyết định), Đơn vị tổ chức là Tổ chức Đảng rồi chọn Đảng ủy. Văn phòng Đảng ủy chọn biên bản này khi ghi quyết định.
 - **Ô biên bản trên hồ sơ không có dấu \*:** không bắt buộc gắn biên bản; muốn ghi số phiếu thì tích Ghi kết quả kiểm phiếu của hồ sơ này.
 - **Mức khác mức theo điểm tự chấm:** hệ thống hiện dòng nhắc; ô Nhận xét của tập thể có dấu \* thì bắt buộc ghi lý do.
