@@ -51,6 +51,7 @@ import {
 } from "@/services/criteriaService";
 import { PublicOrganizationInfo, useOrganizationInfo } from "@/services/organizationSettingsService";
 import { useToast } from "@/contexts/ToastContext";
+import { formatDateTime } from "@/lib/dateFormat";
 import { errorMessage } from "@/components/admin/adminUtils";
 import { timeOf, useLeaveGuard } from "@/components/evaluations/useLeaveGuard";
 import styles from "./record.module.css";
@@ -164,6 +165,12 @@ const FOOTED_FORMS = new Set<WorkflowActionCode>([
   "RecordDecision",
   "Publish",
 ]);
+
+/** Kèm ngày giờ họp để phân biệt các biên bản cùng đơn vị. */
+function meetingOptionLabel(m: EvaluationMeetingDto): string {
+  const form = m.formCode.replace(/^M/, "Mẫu ");
+  return `${form} · ${m.departmentName || m.partyCellName || "Cấp Công ty"} · ${formatDateTime(m.startedAt)}`;
+}
 
 /** Chân biểu mẫu tràn tới mép khu thao tác: nút trả lại bên trái, nút chính bên phải; `row` khi nằm trong lưới `.row.g-2`. */
 function FormFoot({ extra, row = false, only = false, children }: { extra?: React.ReactNode; row?: boolean; only?: boolean; children: React.ReactNode }) {
@@ -789,7 +796,7 @@ function ProposalForm({ record, criteria, busy, stage, submitText, extra, onSubm
           <option value="">{minutesRequired ? "— Chọn biên bản —" : "— Không gắn biên bản —"}</option>
           {meetings.map((m) => (
             <option key={m.id} value={m.id}>
-              {m.formCode} · {m.departmentName || m.partyCellName || "Cấp Công ty"} · có mặt {m.presentCount}
+              {meetingOptionLabel(m)}
             </option>
           ))}
         </select>
