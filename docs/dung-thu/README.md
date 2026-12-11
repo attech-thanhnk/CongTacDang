@@ -25,7 +25,7 @@ Mọi người đọc [Hướng dẫn chung](huong-dan-chung.md) trước. Tìm 
 
 | Tệp | Cho ai | Việc chính |
 |---|---|---|
-| [huong-dan-chung.md](huong-dan-chung.md) | Mọi người (đọc trước) | Luồng đánh giá theo diện quyết định; đăng nhập, đổi mật khẩu, đăng xuất; Tổng quan, Việc cần xử lý, chọn kỳ, chuông nhắc việc; trang hồ sơ (thanh tiến trình, dải thông báo, các khối, lịch sử, biểu mẫu); nơi tải từng biểu mẫu; thuật ngữ; câu hỏi chung |
+| [huong-dan-chung.md](huong-dan-chung.md) | Mọi người (đọc trước) | Luồng đánh giá theo diện quyết định; nhiệm vụ của các chủ thể, hội nghị lập biên bản; đăng nhập, đổi mật khẩu, đăng xuất; Tổng quan, Việc cần xử lý, chọn kỳ, chuông nhắc việc; trang hồ sơ (thanh tiến trình, dải thông báo, các khối, lịch sử, biểu mẫu); nơi tải từng biểu mẫu; thuật ngữ; câu hỏi chung |
 | [can-bo.md](can-bo.md) | Người được đánh giá | Đăng ký sản phẩm, điều chỉnh việc, tự chấm, minh chứng, giải trình sau thẩm định, kết quả, kiến nghị, kế hoạch khắc phục |
 | [lanh-dao-don-vi.md](lanh-dao-don-vi.md) | Trưởng phòng, Trưởng trung tâm; phòng, đơn vị chuyên môn (Cơ quan chuyên môn) | Gửi danh mục, đề xuất mức cho Bí thư chi bộ là nhân viên (sau họp, kiểm phiếu), lập kế hoạch khắc phục, lập và xác nhận phiếu xác nhận số liệu (Mẫu 03) |
 | [chi-bo.md](chi-bo.md) | Bí thư, Phó Bí thư chi bộ | Xác nhận hoặc trả lại phiếu tự chấm, hồ sơ tập thể Mẫu 06, 07, 08, phiếu kín trắng Mẫu 11 |

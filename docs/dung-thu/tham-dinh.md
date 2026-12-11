@@ -78,7 +78,10 @@ Cách làm:
 
 ![Thẩm định hồ sơ](anh/tham-dinh-11-tham-dinh.png)
 
-Dải cảnh báo vàng (không chặn) hiện khi mức đề xuất vượt mức khống chế, khi đề xuất Hoàn thành xuất sắc mà còn điều kiện không đạt, hoặc khi phiếu xác nhận số liệu an toàn - chất lượng có chỉ tiêu "Có khiếm khuyết" mà chưa khống chế.
+Dải cảnh báo vàng (không chặn thao tác) hiện trong các trường hợp:
+- Mức đề xuất vượt mức khống chế.
+- Đề xuất Hoàn thành xuất sắc nhưng còn điều kiện không đạt.
+- Phiếu xác nhận số liệu an toàn - chất lượng có chỉ tiêu "Có khiếm khuyết" nhưng chưa khống chế mức.
 
 Sau khi xong: hồ sơ sang bước nhận xét hoặc quyết định, tùy diện. Điều kiện xuất sắc và khống chế in ở Mẫu 10.
 

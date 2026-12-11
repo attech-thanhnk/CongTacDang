@@ -67,7 +67,7 @@ Sau khi xong: hồ sơ chuyển Phòng TCCB-LĐ thẩm định, sau đó đến 
   3. Nhập người trực tiếp hỗ trợ, giám sát, chức vụ, ngày bắt đầu.
   4. Mỗi mốc 30, 60, 90 ngày ghi hạn chế cần khắc phục, mục tiêu/sản phẩm, biện pháp và đào tạo hỗ trợ, phối hợp/giám sát.
   5. Bấm **Lưu kế hoạch**. Kế hoạch chờ cấp trên duyệt, sau đó cán bộ xác nhận cam kết; người lập không tự duyệt. Chưa duyệt mà cần sửa thì bấm **Sửa kế hoạch**. Bản in Mẫu 17 ghi ngày bắt đầu và hạn từng mốc.
-- **Ghi kết quả từng mốc kế hoạch (Mẫu 17):** sau mỗi mốc 30, 60, 90 ngày tính từ ngày bắt đầu, mở hồ sơ cán bộ, tại khối Kế hoạch 30-60-90 ngày chọn kết quả mốc đến hạn, ghi ghi chú, bấm **Ghi kết quả**; mốc cuối bấm **Ghi kết quả & đóng kế hoạch**. Các mốc ghi lần lượt.
+- **Ghi kết quả từng mốc kế hoạch (Mẫu 17):** đến mốc 30, 60, 90 ngày (tính từ ngày bắt đầu), mở hồ sơ cán bộ, tại khối Kế hoạch 30-60-90 ngày chọn kết quả mốc đến hạn, ghi ghi chú, bấm **Ghi kết quả**. Mốc cuối bấm **Ghi kết quả & đóng kế hoạch**. Các mốc ghi lần lượt.
 - **Theo dõi tiến độ trong đơn vị:** trang **Tổng quan**, khối Tiến độ trong phạm vi cho biết số hồ sơ theo bước, quá hạn, sắp đến hạn và danh sách chậm hạn kèm người phải làm; bấm con số để mở danh sách đã lọc. Xem mọi hồ sơ của đơn vị tại menu **Hồ sơ đánh giá**, lọc theo phòng, chi bộ, trạng thái.
 
 ## C. Câu hỏi thường gặp
