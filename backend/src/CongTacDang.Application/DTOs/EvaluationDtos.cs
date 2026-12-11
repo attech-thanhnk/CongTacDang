@@ -864,6 +864,16 @@ public class CollectiveEvaluationRecordDto
     public List<CollectiveEvaluationItemDto> Items { get; set; } = new();
 }
 
+/// <summary>Cán bộ được đánh giá trong kỳ thuộc đơn vị của Mẫu 06, để chọn người phụ trách.</summary>
+public class CollectiveHeadCandidateDto
+{
+    public Guid MemberId { get; set; }
+    public string FullName { get; set; } = string.Empty;
+    public string PositionTitle { get; set; } = string.Empty;
+    /// <summary>Giữ chức vụ đứng đầu chính đơn vị đó: chọn sẵn khi chỉ có một người.</summary>
+    public bool IsHead { get; set; }
+}
+
 public class SaveCollectiveEvaluationRequestDto
 {
     public uint? Version { get; set; }

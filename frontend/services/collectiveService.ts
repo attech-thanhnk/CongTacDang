@@ -73,6 +73,15 @@ export interface CollectiveTracking {
 
 export type CatalogState = "loading" | "error" | "ready";
 
+/** Cán bộ có hồ sơ trong kỳ thuộc đơn vị của Mẫu 06. */
+export interface CollectiveHeadCandidate {
+  memberId: string;
+  fullName: string;
+  positionTitle: string;
+  /** Giữ chức vụ đứng đầu chính đơn vị đó. */
+  isHead: boolean;
+}
+
 export interface SaveCollectiveRecord extends SaveCollectiveEvaluationRequestDto {
   sections: Record<string, string>;
   /** Gửi khi kỳ có khung tiêu chí tập thể (Mẫu 06, 07). */
@@ -122,6 +131,13 @@ export const collectiveService = {
 
   getTracking(periodId: string): Promise<CollectiveTracking> {
     return request<CollectiveTracking>(`/evaluations/collective-records/tracking?periodId=${encodeURIComponent(periodId)}`);
+  },
+
+  getHeadCandidates(periodId: string, unit: { departmentId?: string; partyCellId?: string }): Promise<CollectiveHeadCandidate[]> {
+    const params = new URLSearchParams({ periodId });
+    if (unit.departmentId) params.set("departmentId", unit.departmentId);
+    if (unit.partyCellId) params.set("partyCellId", unit.partyCellId);
+    return request<CollectiveHeadCandidate[]>(`/evaluations/collective-records/head-candidates?${params}`);
   },
 
   createRecord(dto: SaveCollectiveRecord): Promise<CollectiveRecord> {

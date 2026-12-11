@@ -43,6 +43,15 @@ public class CollectiveEvaluationController : ControllerBase
         return Ok(ApiResponse<CollectiveTrackingDto>.Ok(tracking, "Lấy theo dõi hồ sơ tập thể thành công."));
     }
 
+    /// <summary>Người chọn được làm người phụ trách Mẫu 06 của một đơn vị.</summary>
+    [HttpGet("collective-records/head-candidates")]
+    [RequirePermission(PermissionCodes.CollectiveManage)]
+    public async Task<IActionResult> GetHeadCandidates([FromQuery] Guid periodId, [FromQuery] Guid? departmentId, [FromQuery] Guid? partyCellId)
+    {
+        var candidates = await _service.GetHeadCandidatesAsync(periodId, departmentId, partyCellId);
+        return Ok(ApiResponse<List<CollectiveHeadCandidateDto>>.Ok(candidates, "Lấy danh sách người phụ trách thành công."));
+    }
+
     /// <summary>Lấy chi tiết một hồ sơ tập thể.</summary>
     [HttpGet("collective-records/{id}")]
     [RequireAnyPermission(PermissionCodes.EvaluationRead, PermissionCodes.CollectiveManage)]

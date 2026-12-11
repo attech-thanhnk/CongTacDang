@@ -74,7 +74,7 @@ Sau khi xong: hồ sơ chuyển Phòng TCCB-LĐ thẩm định.
 - **Mức khác mức theo điểm tự chấm:** hệ thống hiện dòng nhắc; ô Nhận xét của tập thể có dấu \* thì bắt buộc ghi lý do.
 - **Bí thư, Phó Bí thư chi bộ là nhân viên đơn vị:** kiểm phiếu cùng hội nghị, cùng biên bản; Mẫu 11 in mức ở cột 7, cột 5 để trống. Đề xuất do Trưởng đơn vị ghi, xem [Hướng dẫn cho lãnh đạo đơn vị](lanh-dao-don-vi.md).
 - **Hồ sơ của chính thư ký:** khi biên bản họp bắt buộc, thư ký được ghi đề xuất theo đúng kết quả kiểm phiếu; không được trả lại hồ sơ của chính mình.
-- **Mẫu 06, 07, 08:** do Phòng TCCB-LĐ lập, xem [Hướng dẫn cho Phòng TCCB-LĐ](tham-dinh.md). Tên Thủ trưởng đơn vị và Bí thư ở Mẫu 06 lấy theo người giữ chức vụ trong hệ thống tại kỳ đánh giá; ô Họ và tên người đứng đầu, Chức vụ chỉ dùng khi hệ thống chưa có người giữ chức vụ đứng đầu.
+- **Mẫu 06, 07, 08:** do Cán bộ giúp việc Đảng ủy hoặc Chi bộ lập, xem [Hướng dẫn cho Phòng TCCB-LĐ](tham-dinh.md). Tên Thủ trưởng đơn vị và Bí thư ở Mẫu 06 lấy theo người giữ chức vụ trong hệ thống tại kỳ đánh giá; ô Họ và tên người đứng đầu, Chức vụ chỉ dùng khi hệ thống chưa có người giữ chức vụ đứng đầu.
 
 ## C. Câu hỏi thường gặp
 

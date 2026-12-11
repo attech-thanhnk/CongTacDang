@@ -7,6 +7,7 @@ import {
   CatalogState,
   CollectiveCriteriaItem,
   CollectiveFormCatalog,
+  CollectiveHeadCandidate,
   CollectiveRecord,
   SaveCollectiveRecord,
   collectiveService,
@@ -65,6 +66,9 @@ export function CollectiveRecordEditor({ periodId, catalog, catalogState, branch
   const [partyCellId, setPartyCellId] = useState("");
   const [departmentId, setDepartmentId] = useState("");
   const [subjectName, setSubjectName] = useState("");
+  /** Mẫu 06: người phụ trách, hồ sơ của người này dùng báo cáo khi xét điều kiện Hoàn thành xuất sắc. */
+  const [headId, setHeadId] = useState("");
+  const [headCandidates, setHeadCandidates] = useState<CollectiveHeadCandidate[]>([]);
   const [sections, setSections] = useState<Record<string, string>>({});
   const [text, setText] = useState(EMPTY_TEXT);
   const [general, setGeneral] = useState(0);
@@ -107,6 +111,7 @@ export function CollectiveRecordEditor({ periodId, catalog, catalogState, branch
   useEffect(() => {
     if (!editing) {
       setSubjectName("");
+      setHeadId("");
       setSections({});
       setText(EMPTY_TEXT);
       setGeneral(0);
@@ -122,6 +127,7 @@ export function CollectiveRecordEditor({ periodId, catalog, catalogState, branch
     setPartyCellId(editing.partyCellId || "");
     setDepartmentId(editing.departmentId || "");
     setSubjectName(editing.subjectName);
+    setHeadId(editing.headId || "");
     setSections(editing.sections || {});
     setText({
       strengths: editing.strengths || "",
@@ -143,7 +149,32 @@ export function CollectiveRecordEditor({ periodId, catalog, catalogState, branch
     setBaselineTick((tick) => tick + 1);
   }, [editing]);
 
-  const snapshot = JSON.stringify({ subjectName, sections, text, general, task, criteriaInput, grade, items });
+  // Danh sách theo đơn vị đã chọn; lập mới thì chọn sẵn người đứng đầu nếu chỉ có một người.
+  const orgId = unit === "cell" ? partyCellId : departmentId;
+  useEffect(() => {
+    if (form !== "M06" || !orgId) {
+      setHeadCandidates([]);
+      return;
+    }
+    let cancelled = false;
+    collectiveService
+      .getHeadCandidates(periodId, unit === "cell" ? { partyCellId: orgId } : { departmentId: orgId })
+      .then((list) => {
+        if (cancelled) return;
+        setHeadCandidates(list);
+        if (editing) return;
+        const heads = list.filter((c) => c.isHead);
+        setHeadId((current) => (list.some((c) => c.memberId === current) ? current : heads.length === 1 ? heads[0].memberId : ""));
+      })
+      .catch(() => {
+        if (!cancelled) setHeadCandidates([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [form, unit, orgId, periodId, editing]);
+
+  const snapshot = JSON.stringify({ subjectName, headId, sections, text, general, task, criteriaInput, grade, items });
   // Chụp ở lần vẽ sau khi dữ liệu hồ sơ đã vào các ô.
   useEffect(() => {
     if (baselineTick > 0) setBaseline(snapshot);
@@ -234,6 +265,7 @@ export function CollectiveRecordEditor({ periodId, catalog, catalogState, branch
       partyCellId: unit === "cell" ? partyCellId || undefined : undefined,
       departmentId: unit === "department" ? departmentId || undefined : undefined,
       subjectName,
+      headId: form === "M06" ? headId || undefined : undefined,
       ...text,
       generalCriteriaScore: form === "M08" ? Number(general) : generalScore,
       taskCriteriaScore: form === "M08" ? Number(task) : taskScore,
@@ -307,6 +339,22 @@ export function CollectiveRecordEditor({ periodId, catalog, catalogState, branch
             <input id="cr-name" className={`form-control form-control-sm${showNameError ? " is-invalid" : ""}`} value={subjectName} onChange={(e) => setSubjectName(e.target.value)} />
             {showNameError && <div className="invalid-feedback">Hãy nhập tên {form === "M08" ? "cơ quan, đơn vị" : "tập thể"}.</div>}
           </div>
+          {form === "M06" && (
+            <div className="col-md-6">
+              <label className="form-label" htmlFor="cr-head">Người phụ trách</label>
+              <select id="cr-head" className="form-select form-select-sm" value={headId} disabled={!orgId} onChange={(e) => setHeadId(e.target.value)}>
+                <option value="">Chọn người phụ trách</option>
+                {headCandidates.map((c) => (
+                  <option key={c.memberId} value={c.memberId}>{c.positionTitle ? `${c.fullName} — ${c.positionTitle}` : c.fullName}</option>
+                ))}
+              </select>
+              <div className="form-text">
+                {orgId && headCandidates.length === 0
+                  ? "Đơn vị chưa có cán bộ được đánh giá trong kỳ."
+                  : "Người đứng đầu đơn vị, hoặc cấp phó phụ trách lĩnh vực. Báo cáo được dùng khi xét Hoàn thành xuất sắc cho người này."}
+              </div>
+            </div>
+          )}
         </div>
       </section>
 

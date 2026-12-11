@@ -1026,6 +1026,20 @@ public class CollectiveEvaluationRepository : ICollectiveEvaluationRepository
             _db.CollectiveEvaluationItems.Add(item);
         }
     }
+
+    public async Task<HashSet<Guid>> GetUnitHeadIdsAsync(Guid? departmentId, Guid? partyCellId, DateTime at)
+    {
+        if (departmentId is null && partyCellId is null)
+            return new HashSet<Guid>();
+        var ids = await _db.MemberPositions.AsNoTracking()
+            .Where(mp => mp.ValidFrom <= at && (mp.ValidTo == null || mp.ValidTo > at)
+                && mp.Position != null && mp.Position.IsHead
+                && (departmentId != null ? mp.DepartmentId == departmentId : mp.PartyCellId == partyCellId))
+            .Select(mp => mp.UserId)
+            .Distinct()
+            .ToListAsync();
+        return ids.ToHashSet();
+    }
 }
 
 public class EvaluationMeetingRepository : IEvaluationMeetingRepository

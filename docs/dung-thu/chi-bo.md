@@ -35,7 +35,7 @@ Cách làm:
 4. Nhập nội dung theo từng mục, bấm **Lưu**.
 5. Để tải bản in, bấm **⋯** ở dòng hồ sơ, chọn **Tải Word** hoặc **Tải PDF** (Mẫu 08 có thêm **Tải Excel**).
 
-Mẫu 06 có số nhiệm vụ được giao và số hoàn thành đúng hạn của đơn vị, dùng khi xét điều kiện Hoàn thành xuất sắc của người đứng đầu; nhập trước khi thẩm định.
+Mẫu 06 có số nhiệm vụ được giao và số hoàn thành đúng hạn của đơn vị, dùng khi xét điều kiện Hoàn thành xuất sắc của người phụ trách; nhập trước khi thẩm định. Ô **Người phụ trách** chọn sẵn người đứng đầu; báo cáo của lĩnh vực do cấp phó phụ trách thì chọn cấp phó đó.
 
 Sau khi xong: hồ sơ hiện trong danh sách Hồ sơ tập thể; cần sửa thì bấm **Sửa** ở dòng hồ sơ.
 

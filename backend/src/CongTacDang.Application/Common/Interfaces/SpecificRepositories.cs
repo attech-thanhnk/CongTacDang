@@ -251,6 +251,9 @@ public interface ICollectiveEvaluationRepository
 
     /// <summary>Xóa dòng cũ, thêm dòng mới trên hồ sơ đang được theo dõi; lưu bằng <c>IUnitOfWork</c>.</summary>
     void ReplaceItems(CollectiveEvaluationRecord record, IEnumerable<CollectiveEvaluationItem> items);
+
+    /// <summary>Người giữ chức vụ đứng đầu đúng đơn vị (không tính đơn vị con) tại thời điểm <paramref name="at"/>.</summary>
+    Task<HashSet<Guid>> GetUnitHeadIdsAsync(Guid? departmentId, Guid? partyCellId, DateTime at);
 }
 
 /// <summary>Biên bản hội nghị và kết quả kiểm phiếu (Mẫu 12, 13).</summary>

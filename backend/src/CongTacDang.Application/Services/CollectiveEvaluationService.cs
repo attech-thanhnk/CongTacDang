@@ -26,6 +26,9 @@ public interface ICollectiveEvaluationService
 
     Task<CollectiveEvaluationRecordDto> CreateCollectiveRecordAsync(Guid requesterId, SaveCollectiveEvaluationRequestDto dto);
 
+    /// <summary>Người chọn được làm người phụ trách của Mẫu 06: cán bộ có hồ sơ trong kỳ thuộc đơn vị (gồm đơn vị con).</summary>
+    Task<List<CollectiveHeadCandidateDto>> GetHeadCandidatesAsync(Guid periodId, Guid? departmentId, Guid? partyCellId);
+
     /// <summary>Không đổi kỳ, biểu mẫu, tổ chức; kiểm tra phiên bản.</summary>
     Task<CollectiveEvaluationRecordDto> UpdateCollectiveRecordAsync(Guid id, Guid requesterId, SaveCollectiveEvaluationRequestDto dto);
 
@@ -124,6 +127,7 @@ public class CollectiveEvaluationService : ICollectiveEvaluationService
         if (period.Status == PeriodStatus.Closed)
             throw new ConflictException($"Kỳ \"{period.Name}\" đã đóng nên không tạo được hồ sơ tập thể. Hãy liên hệ người quản lý kỳ nếu cần mở lại.");
         var scores = ResolveScores(period, form, dto);
+        dto.HeadId = await ResolveHeadAsync(period.Id, form, dto.DepartmentId, dto.PartyCellId, dto.HeadId);
         // CSDL cũng chặn bằng chỉ mục duy nhất.
         var existing = await _collectiveRepo.GetByPeriodAsync(dto.PeriodId, form);
         var duplicate = existing.FirstOrDefault(r => r.PartyCellId == dto.PartyCellId && r.DepartmentId == dto.DepartmentId);
@@ -163,6 +167,7 @@ public class CollectiveEvaluationService : ICollectiveEvaluationService
             throw new ValidationException("Thiếu phiên bản hồ sơ tập thể. Hãy tải lại hồ sơ rồi lưu lại.");
 
         var scores = ResolveScores(record.Period, record.Form, dto);
+        dto.HeadId = await ResolveHeadAsync(record.PeriodId, record.Form, record.DepartmentId, record.PartyCellId, dto.HeadId);
 
         ApplyContent(record, dto, scores, requesterId);
         _collectiveRepo.ReplaceItems(record, BuildItems(record.Form, dto.Items));
@@ -171,6 +176,44 @@ public class CollectiveEvaluationService : ICollectiveEvaluationService
 
         var saved = await _collectiveRepo.GetByIdAsync(record.Id) ?? record;
         return MapCollective(saved, periodClosed: false);
+    }
+
+    public async Task<List<CollectiveHeadCandidateDto>> GetHeadCandidatesAsync(Guid periodId, Guid? departmentId, Guid? partyCellId)
+    {
+        if (departmentId.HasValue == partyCellId.HasValue)
+            throw new ArgumentException("Hãy chọn một Phòng / đơn vị hoặc một tổ chức Đảng.");
+        _guard.Ensure(PermissionCodes.CollectiveManage, AccessTarget.ForUnitsWrite(departmentId, partyCellId));
+        var heads = await _collectiveRepo.GetUnitHeadIdsAsync(departmentId, partyCellId, DateTime.UtcNow);
+        return (await RecordsInUnitAsync(periodId, departmentId, partyCellId))
+            .Select(r => new CollectiveHeadCandidateDto
+            {
+                MemberId = r.MemberId,
+                FullName = r.Member?.FullName ?? string.Empty,
+                PositionTitle = r.Member?.PositionTitle ?? string.Empty,
+                IsHead = heads.Contains(r.MemberId)
+            })
+            .OrderByDescending(c => c.IsHead)
+            .ThenBy(c => c.FullName)
+            .ToList();
+    }
+
+    private async Task<List<EvaluationRecord>> RecordsInUnitAsync(Guid periodId, Guid? departmentId, Guid? partyCellId)
+    {
+        var result = new List<EvaluationRecord>();
+        foreach (var record in await _evaluationRepo.GetRecordsByPeriodAsync(periodId))
+            if (await OrgSubtreeRules.RecordWithinMeetingAsync(_evaluationRepo, departmentId, partyCellId, record.DepartmentId, record.PartyCellId))
+                result.Add(record);
+        return result;
+    }
+
+    /// <summary>Chỉ Mẫu 06 có người phụ trách; người đó phải có hồ sơ trong kỳ thuộc đơn vị của báo cáo.</summary>
+    private async Task<Guid?> ResolveHeadAsync(Guid periodId, CollectiveEvaluationForm form, Guid? departmentId, Guid? partyCellId, Guid? headId)
+    {
+        if (form != CollectiveEvaluationForm.M06 || headId is null || headId == Guid.Empty)
+            return null;
+        if (!(await RecordsInUnitAsync(periodId, departmentId, partyCellId)).Any(r => r.MemberId == headId))
+            throw new ValidationException("Chọn người phụ trách không thành công: người này không có hồ sơ đánh giá trong kỳ thuộc đơn vị của báo cáo.");
+        return headId;
     }
 
     public async Task<CollectiveFormCatalogDto> GetFormCatalogAsync(Guid? periodId = null)
