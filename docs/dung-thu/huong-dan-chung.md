@@ -28,8 +28,6 @@ Các trường hợp phát sinh:
 - Trả lại: ở các bước danh mục thì hồ sơ về đăng ký lại; ở bước Chi bộ xác nhận và thẩm định thì về tự chấm. Người trả lại phải ghi lý do.
 - Điều chỉnh trong quý: điều chỉnh việc (Mẫu 04), ghi nhận việc đột xuất (Mẫu 05); người duyệt danh mục xét duyệt.
 - Chưa xếp loại: Phòng TCCB-LĐ đánh dấu kèm lý do; hồ sơ bỏ qua các bước, chờ công bố.
-- Xác nhận số liệu: khi cần, Phòng TCCB-LĐ lập Mẫu 03 gửi phòng, đơn vị chuyên môn xác nhận.
-- Hồ sơ tập thể: Chi bộ hoặc Cán bộ giúp việc Đảng ủy lập Mẫu 06, 07, 08.
 - Sau công bố: cán bộ gửi kiến nghị; kiến nghị được chấp nhận thì hồ sơ được mở lại. Cán bộ xếp mức Hoàn thành nhiệm vụ hoặc Không hoàn thành nhiệm vụ có kế hoạch khắc phục (Mẫu 17).
 
 Cách thao tác từng bước ghi trong chương của từng vai trò.
