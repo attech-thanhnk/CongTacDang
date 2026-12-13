@@ -175,7 +175,7 @@ Controller dùng `[RequirePermission(PermissionCodes.X)]` = "có X ở phạm vi
 | Tra cứu | API "người X làm được gì": danh sách quyền kèm phạm vi và bản gán nguồn |
 | Người thực hiện theo đơn vị | `GET /api/admin/performers?departmentId=` \| `?partyCellId=` (bỏ trống = Toàn công ty; `&periodId=` chọn kỳ, bỏ trống = các kỳ dự thảo, đang mở, khóa dữ liệu), quyền `system.assignments.manage` (Global): với mỗi bước không phải của chủ hồ sơ, theo quyền thực hiện của bước trong diện quyết định của kỳ (`PerformerService.BuildJobs`; ví dụ duyệt danh mục theo quyền nhận xét; bước không diện nào dùng thì hiện quyền mặc định, nhãn "Kỳ hiện tại không dùng"; thêm việc ghi nhận kết quả của cấp trên) trả người làm được việc đó tại đơn vị — tài khoản đang hoạt động, bản gán hiệu lực, phạm vi bao trùm đơn vị. Tính bằng resolver + `AuthorizationGuard.Evaluate` trên đối tượng "hồ sơ bất kỳ của đơn vị" (không có chủ hồ sơ), cùng luật với kiểm tra thiếu người thực hiện của kỳ; gán ở cây tổ chức Đảng không tính cho đơn vị chính quyền và ngược lại. Kèm danh sách vai trò chứa quyền và gán được tại đơn vị (cùng chốt "kiểm tra phạm vi hợp lệ"). Thêm/gỡ người dùng API bản gán sẵn có (giữ mọi chốt trên); màn hình chỉ cho gỡ bản gán đặt tại đúng đơn vị đang xem |
 
-## 6. Cấu hình mặc định (seed khi CSDL chưa có vai trò nào — ĐỀ XUẤT, CHỜ XÁC NHẬN)
+## 6. Cấu hình mặc định (seed khi CSDL chưa có vai trò nào — ĐỀ XUẤT, rà trước khi mở kỳ theo `docs/nghiep-vu/cau-hoi-xac-nhan.md` mục 2)
 
 | Vai trò | Quyền | Phạm vi gán điển hình | Căn cứ HD03 (bản trích xuất) |
 |---|---|---|---|

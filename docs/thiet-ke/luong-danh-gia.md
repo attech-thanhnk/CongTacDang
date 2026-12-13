@@ -266,14 +266,7 @@ Duyệt danh mục (`B1_APPROVE`) của diện `co-so`, `bi-thu-nhan-vien` dùng
 - Frontend hiển thị bước/nút **chỉ** theo các API trên; tiến trình hồ sơ (`progress[].mode`) hiện "Do cấp trên thực hiện — ghi nhận kết quả" / "Không áp dụng cho nhóm này".
 
 ## 6. Câu hỏi cần nghiệp vụ xác nhận (không chặn việc code)
-1. B3a: có cần ghi nhận kết quả bỏ phiếu kín trên hệ thống (phiếu Mẫu 11 xuất từ hệ thống, kết quả do thư ký nhập) không (trích xuất mục 10)?
-2. ~~B3c có áp dụng cho mọi đối tượng không?~~ → cấu hình theo diện quyết định (task 15). Còn chờ xác nhận: ví dụ 3 "Trưởng Phòng đề xuất" là bước riêng thay B3c (như cấu hình mặc định) hay gộp vào B3a?
-3. ~~Ai nhập kết quả quyết định của BTV Đảng ủy Tổng công ty?~~ → người có `evaluation.external.record` (mặc định vai trò Văn phòng Đảng ủy). Còn chờ xác nhận: ai ghi nhận kết quả thẩm định (Ban TCĐU) và nhận xét (HĐTV) của cấp trên — cùng Văn phòng Đảng ủy hay đơn vị khác?
-4. Có chặn cứng theo thời hạn không (`enforceDeadlines`)?
-5. ~~Kiến nghị/khiếu nại sau công bố: chỉ cần `Reopen` có lý do, hay cần luồng riêng?~~ → luồng kiến nghị riêng + `Reopen` (mục 4a, task 20). Còn chờ xác nhận: hạn gửi/trả lời kiến nghị (HD03 không quy định), ai xử lý (mặc định Văn phòng Đảng ủy).
-6. Ba diện quyết định dựng sẵn (mục 3.2) có đúng và đủ diện quyết định của ATTECH không (ví dụ Phó Giám đốc — IV.3c dòng 4b; Kiểm soát viên — dòng 5; kiêm nhiệm hai cấp — mục 1.5)?
-7. Diện BTV ĐUTCT: B2 "Chi bộ xác nhận" và B3a "tập thể lãnh đạo Công ty" có làm trong hệ thống như cấu hình mặc định không?
-8. Điều kiện xếp loại theo mức thẩm định nhiệm vụ: có chặn cứng (không cho chọn mức trái điều kiện) hay chỉ cảnh báo như hiện tại? Câu "tỷ lệ nhiệm vụ trọng tâm Mức 2 từ 20%" áp dụng cho mức nào, tính trên tổng nhiệm vụ hay nhiệm vụ trọng tâm — chưa kiểm tra cho đến khi được xác nhận.
-9. ~~Thẩm định trả lại: hồ sơ nộp lại đi thẳng tới thẩm định hay đi lại từ Chi bộ?~~ → **đi lại từ Chi bộ** (Chi bộ xác nhận và tập thể đề xuất lại), giữ như hiện tại (xác nhận 23/10/2026).
-10. ~~Chủ hồ sơ có xem được mức/nhận xét của các bước sau trước khi công bố?~~ → **được xem**, giữ như hiện tại (xác nhận 23/10/2026).
-11. Một người có được thực hiện nhiều bước trên cùng một hồ sơ (vd ghi đề xuất tập thể rồi thẩm định; người đã quyết định lần đầu quyết định lại sau khi chấp nhận kiến nghị)? Hiện chỉ chặn chủ hồ sơ và người đã quyết định xử lý kiến nghị — chưa quyết.
+Đã gộp vào [docs/nghiep-vu/cau-hoi-xac-nhan.md](../nghiep-vu/cau-hoi-xac-nhan.md) (rút gọn ngày 13/12/2026). Các câu trước đây ở mục này:
+- Đã trả lời: Trưởng Phòng đề xuất cho Bí thư Chi bộ là nhân viên (đề xuất ở bước 3a, bỏ 3c); thẩm định trả lại thì đi lại từ Chi bộ; chủ hồ sơ xem được mức các bước sau trước khi công bố; điều kiện xếp loại chỉ cảnh báo; "Mức 2 từ 20%" hiểu là "dưới 20%".
+- Chuyển thành rà cấu hình trước khi mở kỳ: ghi nhận phiếu kín Mẫu 11; người ghi nhận kết quả của cấp trên; chặn theo thời hạn (`enforceDeadlines`); người xử lý kiến nghị; các diện quyết định dựng sẵn; diện BTV ĐUTCT làm B2, B3a trong hệ thống.
+- Giữ cách đang làm: không có hạn kiến nghị; một người được làm nhiều bước trên cùng hồ sơ, chỉ chặn chủ hồ sơ và người đã làm bước bị kiến nghị.
