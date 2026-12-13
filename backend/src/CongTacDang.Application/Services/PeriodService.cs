@@ -418,8 +418,8 @@ public sealed class PeriodService : IPeriodService
                 || record.Tasks.Any(t => !t.IsDeleted))
                 continue;
 
-            _repo.AddHistory(NewHistory(record, record.Status, initial, WorkflowAction.Recalculate, null,
-                "Tính lại bước đầu theo cấu hình kỳ."));
+            _repo.AddHistory(await NewHistoryAsync(record, record.Status, initial, WorkflowAction.Recalculate, null,
+                "Tính lại bước đầu theo cấu hình kỳ.", ct));
             record.Status = initial;
         }
     }
@@ -934,9 +934,9 @@ public sealed class PeriodService : IPeriodService
             if (isNew)
                 _repo.AddRecord(record);
 
-            _repo.AddHistory(NewHistory(record, from, initial, WorkflowAction.Create, null,
+            _repo.AddHistory(await NewHistoryAsync(record, from, initial, WorkflowAction.Create, null,
                 $"Thêm vào danh sách được đánh giá ({source}); Phòng: {member.DepartmentName ?? "—"}, Chi bộ: {member.PartyCellName ?? "—"}; "
-                + $"diện quyết định: {profile.Name}."));
+                + $"diện quyết định: {profile.Name}.", ct));
             existing.Add(id);
             result.Added++;
         }
@@ -1036,8 +1036,8 @@ public sealed class PeriodService : IPeriodService
         if (changes.Count == 0)
             throw new ValidationException("Không có thông tin nào thay đổi.");
 
-        _repo.AddHistory(NewHistory(record, record.Status, record.Status, WorkflowAction.EditSnapshot, reason,
-            "Sửa thông tin hồ sơ: " + string.Join(", ", changes) + "."));
+        _repo.AddHistory(await NewHistoryAsync(record, record.Status, record.Status, WorkflowAction.EditSnapshot, reason,
+            "Sửa thông tin hồ sơ: " + string.Join(", ", changes) + ".", ct));
         record.UpdatedAt = DateTime.UtcNow;
         _unitOfWork.SetOriginalVersion(record, dto.Version);
         await _unitOfWork.SaveChangesAsync(ct);
@@ -1054,7 +1054,7 @@ public sealed class PeriodService : IPeriodService
         var record = await _repo.FindRecordAsync(recordId, ct);
         if (record == null || record.PeriodId != periodId)
             throw new NotFoundException("Không tìm thấy người được đánh giá trong kỳ này.");
-        var error = ApplyProfileChange(record, dto.Version, profileCode, reason);
+        var error = await ApplyProfileChangeAsync(record, dto.Version, profileCode, reason, ct);
         if (error != null)
             throw error;
 
@@ -1083,7 +1083,7 @@ public sealed class PeriodService : IPeriodService
                 result.Skipped.Add($"Không tìm thấy hồ sơ {item.RecordId} trong kỳ này.");
                 continue;
             }
-            var error = ApplyProfileChange(record, item.Version, profileCode, reason);
+            var error = await ApplyProfileChangeAsync(record, item.Version, profileCode, reason, ct);
             if (error != null)
             {
                 result.Skipped.Add($"{record.Member?.FullName}: {error.Message}");
@@ -1115,7 +1115,7 @@ public sealed class PeriodService : IPeriodService
     /// Chỉ khi kỳ chưa đóng và hồ sơ chưa qua bước nào mà hai diện quyết định khác nhau. Trả (không ném) ngoại lệ mô tả lý do
     /// để dùng chung cho đổi hàng loạt.
     /// </summary>
-    private AppException? ApplyProfileChange(EvaluationRecord record, uint? version, string profileCode, string reason)
+    private async Task<AppException?> ApplyProfileChangeAsync(EvaluationRecord record, uint? version, string profileCode, string reason, CancellationToken ct)
     {
         if (version is null)
             return new ValidationException("Thiếu phiên bản dữ liệu của hồ sơ. Hãy tải lại danh sách.");
@@ -1148,8 +1148,8 @@ public sealed class PeriodService : IPeriodService
 
         var from = record.Status;
         var to = RecordStateMachine.Realign(record.Status, next.ActiveSteps());
-        _repo.AddHistory(NewHistory(record, from, to, WorkflowAction.ChangeProfile, reason,
-            $"Đổi diện quyết định: {current.Name} → {next.Name}."));
+        _repo.AddHistory(await NewHistoryAsync(record, from, to, WorkflowAction.ChangeProfile, reason,
+            $"Đổi diện quyết định: {current.Name} → {next.Name}.", ct));
         record.WorkflowProfileCode = next.Code;
         record.Status = to;
         record.UpdatedAt = DateTime.UtcNow;
@@ -1245,8 +1245,8 @@ public sealed class PeriodService : IPeriodService
                 continue;
             ApplySnapshot(record, drift.Member, settings, withNames: false, drift.Held);
             record.UpdatedAt = now;
-            _repo.AddHistory(NewHistory(record, record.Status, record.Status, WorkflowAction.SyncSnapshot, null,
-                "Cập nhật theo hồ sơ cán bộ khi mở kỳ: " + string.Join("; ", drift.Changes) + "."));
+            _repo.AddHistory(await NewHistoryAsync(record, record.Status, record.Status, WorkflowAction.SyncSnapshot, null,
+                "Cập nhật theo hồ sơ cán bộ khi mở kỳ: " + string.Join("; ", drift.Changes) + ".", ct));
         }
         return drifts.Count;
     }
@@ -1327,7 +1327,20 @@ public sealed class PeriodService : IPeriodService
         }
     }
 
-    private EvaluationRecordHistory NewHistory(EvaluationRecord record, RecordStatus? from, RecordStatus to, WorkflowAction action, string? reason, string comment) => new()
+    private string? _actorName;
+
+    /// <summary>Họ tên người thao tác như các bước của luồng, không ghi tên đăng nhập.</summary>
+    private async Task<string> ActorNameAsync(CancellationToken ct)
+    {
+        if (_actorName != null)
+            return _actorName;
+        var name = _currentUser.UserId is { } userId ? await _repo.GetMemberNameAsync(userId, ct) : null;
+        if (string.IsNullOrWhiteSpace(name))
+            name = _currentUser.UserName;
+        return _actorName = string.IsNullOrWhiteSpace(name) ? "system" : name;
+    }
+
+    private async Task<EvaluationRecordHistory> NewHistoryAsync(EvaluationRecord record, RecordStatus? from, RecordStatus to, WorkflowAction action, string? reason, string comment, CancellationToken ct) => new()
     {
         RecordId = record.Id,
         FromStatus = from,
@@ -1339,7 +1352,7 @@ public sealed class PeriodService : IPeriodService
         GradeBefore = record.EffectiveGrade(),
         GradeAfter = record.EffectiveGrade(),
         ActorId = _currentUser.UserId,
-        ActorName = string.IsNullOrWhiteSpace(_currentUser.UserName) ? "system" : _currentUser.UserName,
+        ActorName = await ActorNameAsync(ct),
         Comment = comment,
         CreatedAt = DateTime.UtcNow
     };

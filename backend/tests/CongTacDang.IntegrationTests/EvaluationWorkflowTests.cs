@@ -147,7 +147,9 @@ public sealed class EvaluationWorkflowTests
             "B1_REGISTER", "B1_UNIT_SUBMIT", "B1_HR_REVIEW", "B1_APPROVE", "B2_SELF_SCORE", "B2_CELL_CONFIRM",
             "B3A_COLLECTIVE", "B3B_APPRAISAL", "B3C_DIRECTOR", "B4_DECISION", "B5_PUBLISH"
         }, completes);
-        Assert.Contains(history.EnumerateArray(), h => h.GetProperty("action").GetString() == "Create");
+        // Dòng thêm vào danh sách ghi họ tên người quản lý kỳ, không ghi tên đăng nhập.
+        var created = history.EnumerateArray().Single(h => h.GetProperty("action").GetString() == "Create");
+        Assert.StartsWith("W Thẩm định ", created.GetProperty("actorName").GetString());
 
         // Kết quả kiểm phiếu chỉ có tổng hợp; audit bảng kiểm phiếu chỉ ghi người nhập (thư ký).
         await _factory.WithDbAsync(async db =>
