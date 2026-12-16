@@ -547,9 +547,9 @@ public sealed class CalibrationServiceTests
         public Task<List<CalibrationSession>> ListAsync(Guid? periodId, CancellationToken ct = default) =>
             Task.FromResult(Sessions.Where(s => periodId == null || s.PeriodId == periodId).ToList());
 
-        public Task<List<CalibrationSession>> ListForReconcludeAsync(IReadOnlyCollection<Guid> periodIds, CancellationToken ct = default) =>
+        public Task<List<CalibrationSession>> ListForWorkQueueAsync(IReadOnlyCollection<Guid> periodIds, CancellationToken ct = default) =>
             Task.FromResult(Sessions.Where(s => periodIds.Contains(s.PeriodId)
-                && (s.Status == CalibrationStatus.Concluded || (s.Status == CalibrationStatus.Draft && s.Revision > 1))).ToList());
+                && (s.Status == CalibrationStatus.Concluded || s.Status == CalibrationStatus.Draft)).ToList());
 
         public Task<Dictionary<Guid, Guid>> GetActiveSessionByRecordAsync(IReadOnlyCollection<Guid> recordIds, Guid? exceptSessionId, CancellationToken ct = default) =>
             Task.FromResult(Sessions.SelectMany(s => s.Records)

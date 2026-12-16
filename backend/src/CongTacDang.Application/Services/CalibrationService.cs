@@ -44,7 +44,7 @@ public interface ICalibrationService
     Task<List<CalibrationHistoryDto>> GetHistoryAsync(Guid id, CancellationToken ct = default);
 }
 
-/// <summary>Việc "Họp thống nhất": biên bản cần mở lại, cập nhật hoặc chốt lại sau khi hồ sơ trong biên bản được mở lại.</summary>
+/// <summary>Việc "Họp thống nhất": hồ sơ chờ quyết định chưa có biên bản; biên bản cần hoàn thiện, chốt, mở lại hoặc chốt lại.</summary>
 public interface ICalibrationWorkQueue
 {
     /// <summary>Nhóm rỗng không trả về.</summary>
@@ -58,6 +58,9 @@ public interface ICalibrationWorkQueue
 public sealed class CalibrationService : ICalibrationService, ICalibrationGate, ICalibrationWorkQueue
 {
     public const string WorkQueueGroup = "CALIBRATIONS";
+
+    /// <summary>Việc lập biên bản cho hồ sơ chưa có biên bản: không gắn biên bản nào.</summary>
+    public const string SessionNeededStatus = "SessionNeeded";
 
     private const int MaxReasonLength = 2000;
 
@@ -910,7 +913,8 @@ public sealed class CalibrationService : ICalibrationService, ICalibrationGate, 
         if (periodIds.Count == 0)
             return none;
 
-        var sessions = (await _repo.ListForReconcludeAsync(periodIds, ct)).Where(s => !HasOwnRecord(s)).ToList();
+        var items = await SessionNeededItemsAsync(periodIds, userId, ct);
+        var sessions = (await _repo.ListForWorkQueueAsync(periodIds, ct)).Where(s => !HasOwnRecord(s)).ToList();
         var concludedPending = sessions.Where(s => s.Status == CalibrationStatus.Concluded)
             .SelectMany(s => s.Records.Where(r => CalibrationRules.IsEligibleStatus(r.Record.Status)).Select(r => r.RecordId))
             .ToList();
@@ -918,7 +922,6 @@ public sealed class CalibrationService : ICalibrationService, ICalibrationGate, 
             ? await EvaluateManyAsync(concludedPending, ct)
             : new Dictionary<Guid, CalibrationGateResult>();
 
-        var items = new List<WorkQueueItemDto>();
         foreach (var s in sessions)
         {
             // Còn hồ sơ đang làm lại các bước trước thẩm định thì chưa chốt lại được.
@@ -940,11 +943,13 @@ public sealed class CalibrationService : ICalibrationService, ICalibrationGate, 
             else
             {
                 var outdated = pending.FirstOrDefault(p => IsOutdated(p.Row));
+                var first = s.Revision <= 1;
                 if (outdated.Record != null || CalibrationRules.ConclusionProblems(s).Count > 0)
-                    (permission, status, label, focus) = (PermissionCodes.EvaluationCalibrationManage, "UpdateNeeded", "Cần lưu lại biên bản trước khi chốt",
-                        outdated.Record ?? pending[0].Record);
+                    (permission, status, label, focus) = (PermissionCodes.EvaluationCalibrationManage, "UpdateNeeded",
+                        first ? "Cần hoàn thiện biên bản" : "Cần lưu lại biên bản trước khi chốt", outdated.Record ?? pending[0].Record);
                 else
-                    (permission, status, label, focus) = (PermissionCodes.EvaluationCalibrationConclude, "ConcludeNeeded", "Chờ chốt lại biên bản", pending[0].Record);
+                    (permission, status, label, focus) = (PermissionCodes.EvaluationCalibrationConclude, "ConcludeNeeded",
+                        first ? "Chờ chốt biên bản" : "Chờ chốt lại biên bản", pending[0].Record);
             }
 
             // Người lập không chốt biên bản của mình.
@@ -987,6 +992,73 @@ public sealed class CalibrationService : ICalibrationService, ICalibrationGate, 
                 Items = items.OrderBy(i => i.PeriodName).ThenBy(i => i.FullName).ToList()
             }
         };
+    }
+
+    /// <summary>Hồ sơ chờ quyết định, diện quyết định bắt buộc biên bản, chưa thuộc biên bản nào: giao người lập biên bản gần hồ sơ nhất.</summary>
+    private async Task<List<WorkQueueItemDto>> SessionNeededItemsAsync(List<Guid> periodIds, Guid userId, CancellationToken ct)
+    {
+        var items = new List<WorkQueueItemDto>();
+        if (!_guard.HasAny(PermissionCodes.EvaluationCalibrationManage))
+            return items;
+
+        var settings = new Dictionary<Guid, PeriodSettings>();
+        var periodNames = new Dictionary<Guid, string>();
+        foreach (var period in (await _records.ListPeriodsAsync(ct)).Where(p => periodIds.Contains(p.Id)))
+        {
+            try
+            {
+                settings[period.Id] = period.GetSettings();
+                periodNames[period.Id] = period.Name;
+            }
+            catch (FormatException)
+            {
+                // Cấu hình lỗi: bỏ qua kỳ, trang hồ sơ đã báo lỗi.
+            }
+        }
+
+        var records = (await _records.ListRecordsByStatusAsync(settings.Keys.ToList(), new[] { RecordStatus.AwaitingDecision }, ct))
+            .Where(r => !IsOwn(r)
+                && EvaluationMapping.ProfileOf(settings[r.PeriodId], r).GateModeOf(WorkflowGates.Calibration) == GateMode.Required)
+            .ToList();
+        if (records.Count == 0)
+            return items;
+
+        var gates = await EvaluateManyAsync(records.Select(r => r.Id).ToList(), ct);
+        foreach (var record in records)
+        {
+            if (gates[record.Id].State != CalibrationGateState.NoSession
+                || !_guard.Can(PermissionCodes.EvaluationCalibrationManage, AccessTarget.ForRecord(record).ForWrite())
+                || !await IsNearestAsync(record, PermissionCodes.EvaluationCalibrationManage, userId, ct))
+                continue;
+            items.Add(new WorkQueueItemDto
+            {
+                RecordId = record.Id,
+                Version = record.Version,
+                PeriodId = record.PeriodId,
+                PeriodName = periodNames[record.PeriodId],
+                MemberId = record.MemberId,
+                FullName = NameOf(record),
+                DepartmentName = record.Department?.Name,
+                PartyCellName = record.PartyCell?.Name,
+                ApprovalAuthority = record.ApprovalAuthority.ToString(),
+                WorkflowProfileName = EvaluationMapping.ProfileOf(settings[record.PeriodId], record).Name,
+                Status = SessionNeededStatus,
+                StatusDisplayName = "Chưa có biên bản họp thống nhất",
+                Mode = StepMode.Internal.ToString()
+            });
+        }
+        return items;
+    }
+
+    /// <summary>Người gần hồ sơ nhất trong số người có quyền, bỏ chủ hồ sơ; không còn ai thì mọi người có quyền.</summary>
+    private async Task<bool> IsNearestAsync(EvaluationRecord record, string permission, Guid userId, CancellationToken ct)
+    {
+        if (_stepPerformers == null)
+            return true;
+        var nearest = (await _stepPerformers.ListAsync(permission, AccessTarget.ForRecord(record), ct))
+            .Where(id => id != record.MemberId)
+            .ToList();
+        return nearest.Count == 0 || nearest.Contains(userId);
     }
 
     private static bool IsOutdated(CalibrationRecord row)

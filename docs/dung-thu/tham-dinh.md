@@ -90,7 +90,7 @@ Sau khi xong: hồ sơ sang bước nhận xét hoặc quyết định, tùy di�
 Thời điểm: sau thẩm định, nhận xét; trước khi ghi quyết định.
 
 Cách làm:
-1. Vào menu **Duyệt kết quả**, ở thẻ **Họp thống nhất** bấm **Lập biên bản**.
+1. Vào **Việc cần xử lý**, ở nhóm Họp thống nhất bấm **Lập biên bản** (hoặc vào menu **Duyệt kết quả**, thẻ **Họp thống nhất**, bấm **Lập biên bản**).
 2. Ghi nhóm chức danh, phạm vi; lọc theo diện, đơn vị; tích hồ sơ hoặc bấm **Chọn tất cả**, rồi bấm **Lập biên bản**.
 3. Nhập thông tin cuộc họp theo bảng dưới.
 4. Bấm **Thêm người** để ghi từng người tham dự.
@@ -112,7 +112,7 @@ Sau khi xong: biên bản ở trạng thái Đang soạn, chờ Văn phòng Đ�
 Thời điểm: sau khi biên bản họp thống nhất đã chốt, trước khi ghi quyết định.
 
 Cách làm:
-1. Vào menu **Duyệt kết quả**, ở thẻ **Kiểm tra** bấm **Lập phiếu**.
+1. Vào **Việc cần xử lý**, ở nhóm Phiếu kiểm tra bấm **Lập phiếu** (hoặc vào menu **Duyệt kết quả**, thẻ **Kiểm tra**, bấm **Lập phiếu**).
 2. Ghi nhóm chức danh, phạm vi; tích hồ sơ, bấm **Lập phiếu**.
 3. Ở 10 mục nội dung kiểm tra, chọn Đạt, Chưa đạt hoặc K/AD; ghi minh chứng, biện pháp khi cần.
 4. Chọn kết luận Đủ điều kiện trình phê duyệt, hoặc Cần hoàn thiện kèm nội dung cần hoàn thiện.

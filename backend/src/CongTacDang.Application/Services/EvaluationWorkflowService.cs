@@ -95,6 +95,7 @@ public sealed class EvaluationWorkflowService : IEvaluationWorkflowService
     private readonly IControlCheckGate? _controlGate;
     private readonly IStepPerformers? _stepPerformers;
     private readonly ICalibrationWorkQueue? _calibrationQueue;
+    private readonly IControlCheckWorkQueue? _controlQueue;
     private readonly IRecordOpinionWorkQueue? _opinionQueue;
 
     public EvaluationWorkflowService(
@@ -111,8 +112,10 @@ public sealed class EvaluationWorkflowService : IEvaluationWorkflowService
         IControlCheckGate? controlGate = null,
         IStepPerformers? stepPerformers = null,
         ICalibrationWorkQueue? calibrationQueue = null,
-        IRecordOpinionWorkQueue? opinionQueue = null)
+        IRecordOpinionWorkQueue? opinionQueue = null,
+        IControlCheckWorkQueue? controlQueue = null)
     {
+        _controlQueue = controlQueue;
         _opinionQueue = opinionQueue;
         _calibrationQueue = calibrationQueue;
         _stepPerformers = stepPerformers;
@@ -1325,6 +1328,12 @@ public sealed class EvaluationWorkflowService : IEvaluationWorkflowService
             var calibrations = await _calibrationQueue.GetGroupsAsync(periodId, ct);
             queue.Groups.AddRange(calibrations);
             queue.Total += calibrations.Sum(g => g.Count);
+        }
+        if (_controlQueue != null)
+        {
+            var controls = await _controlQueue.GetGroupsAsync(periodId, ct);
+            queue.Groups.AddRange(controls);
+            queue.Total += controls.Sum(g => g.Count);
         }
         if (_opinionQueue != null)
         {

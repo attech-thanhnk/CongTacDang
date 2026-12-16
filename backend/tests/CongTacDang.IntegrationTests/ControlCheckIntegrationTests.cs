@@ -41,6 +41,59 @@ public sealed class ControlCheckIntegrationTests
         Assert.Contains("chưa tới bước chờ quyết định", await MessageOf(added));
     }
 
+    [SkippableFact]
+    public async Task WorkQueue_CheckNeeded_ToPerformers_DraftToCreator_SubmittedToConfirmerNotPerformer()
+    {
+        var w = await WorldAsync();
+        var periodId = await OpenPeriodAsync(w);
+        var recordId = await RecordAwaitingDecisionAsync(w, periodId, w.Owner.Id);
+
+        // Chưa có phiếu: người có quyền lập nhận việc; người chỉ xác nhận và chủ hồ sơ thì không.
+        Assert.Equal("CheckNeeded", (await ControlTaskAsync(w.PerformerC, periodId, null))?.GetProperty("status").GetString());
+        Assert.Equal(recordId, (await ControlTaskAsync(w.BothC, periodId, null))?.GetProperty("recordId").GetGuid());
+        Assert.Null(await ControlTaskAsync(w.ConfirmerC, periodId, null));
+        Assert.Null(await ControlTaskAsync(w.OwnerC, periodId, null));
+
+        // Đã lập phiếu: hết việc lập; người lập nhận việc hoàn thiện phiếu.
+        var created = await Data(await w.BothC.PostAsJsonAsync("/api/control-checks",
+            new { periodId, groupName = "Nhóm hàng đợi", recordIds = new[] { recordId } }));
+        var id = created.GetProperty("id").GetGuid();
+        Assert.Null(await ControlTaskAsync(w.PerformerC, periodId, null));
+        Assert.Equal("DraftOpen", (await ControlTaskAsync(w.BothC, periodId, id))?.GetProperty("status").GetString());
+        Assert.Null(await ControlTaskAsync(w.PerformerC, periodId, id));
+
+        // Đã gửi: người xác nhận nhận việc; người lập (dù có quyền xác nhận) không.
+        var items = Codes().Select(c => new { itemCode = c, result = "Pass", evidence = (string?)null }).ToList();
+        var ready = await Data(await w.BothC.PutAsJsonAsync($"/api/control-checks/{id}",
+            new { version = created.GetProperty("version").GetUInt32(), items, conclusion = "Eligible" }));
+        await Data(await Act(w.BothC, id, "submit", ready.GetProperty("version").GetUInt32()));
+        Assert.Equal("ConfirmNeeded", (await ControlTaskAsync(w.ConfirmerC, periodId, id))?.GetProperty("status").GetString());
+        Assert.Null(await ControlTaskAsync(w.BothC, periodId, id));
+        var bell = await Data(w.ConfirmerC, "/api/notifications/summary");
+        Assert.Contains(bell.GetProperty("items").EnumerateArray(), i => i.GetProperty("link").GetString() == $"/quality-control/control-checks/{id}");
+
+        // Đã xác nhận: không còn việc.
+        await Data(await Act(w.ConfirmerC, id, "confirm", await VersionOf(w, id)));
+        Assert.Null(await ControlTaskAsync(w.ConfirmerC, periodId, id));
+        Assert.Null(await ControlTaskAsync(w.PerformerC, periodId, null));
+    }
+
+    /// <summary>Việc "Phiếu kiểm tra" của kỳ trong hàng đợi; <paramref name="formId"/> null = việc lập phiếu mới.</summary>
+    private static async Task<JsonElement?> ControlTaskAsync(HttpClient client, Guid periodId, Guid? formId)
+    {
+        var queue = await Data(client, "/api/evaluations/work-queue");
+        foreach (var group in queue.GetProperty("groups").EnumerateArray().Where(g => g.GetProperty("step").GetString() == ControlCheckService.WorkQueueGroup))
+            foreach (var item in group.GetProperty("items").EnumerateArray())
+            {
+                if (item.GetProperty("periodId").GetGuid() != periodId)
+                    continue;
+                var hasForm = item.TryGetProperty("formId", out var f) && f.ValueKind == JsonValueKind.String;
+                if (formId is null ? !hasForm : hasForm && f.GetGuid() == formId)
+                    return item;
+            }
+        return null;
+    }
+
     private static async Task<string> MessageOf(HttpResponseMessage response)
     {
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());

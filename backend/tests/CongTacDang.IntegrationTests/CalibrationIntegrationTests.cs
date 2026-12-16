@@ -280,6 +280,57 @@ public sealed class CalibrationIntegrationTests
         Assert.Equal(CalibrationGateState.Satisfied, (await GateAsync(w.RecordC)).State);
     }
 
+    [SkippableFact]
+    public async Task WorkQueue_SessionNeeded_ToManagers_ThenFirstDraft_UpdateToManager_ConcludeToConcluderNotPreparer()
+    {
+        Skip.If(_factory.SkipReason != null, _factory.SkipReason);
+        var w = await SetupAsync();
+
+        // Chưa có biên bản: người có quyền lập nhận việc lập cho từng hồ sơ, trừ hồ sơ của chính mình; người chỉ chốt thì không.
+        Assert.Equal(new[] { w.RecordA, w.RecordB, w.RecordC }.Order(), (await SessionNeededAsync(w.PreparerC, w.PeriodId)).Order());
+        Assert.Equal(new[] { w.RecordB, w.RecordC }.Order(), (await SessionNeededAsync(w.OwnerManagerC, w.PeriodId)).Order());
+        Assert.Empty(await SessionNeededAsync(w.ConcluderC, w.PeriodId));
+        var bell = await Data(w.PreparerC, "/api/notifications/summary");
+        Assert.Contains(bell.GetProperty("items").EnumerateArray(), i => i.GetProperty("link").GetString() == "/quality-control?tab=calibration");
+
+        // Biên bản mới lập còn thiếu nội dung: hết việc lập cho hồ sơ trong biên bản, người lập nhận việc hoàn thiện.
+        var created = await Data(await w.PreparerC.PostAsJsonAsync("/api/calibrations", Create(w, w.RecordA, w.RecordB)));
+        var id = created.GetProperty("id").GetGuid();
+        Assert.Equal(new[] { w.RecordC }, await SessionNeededAsync(w.PreparerC, w.PeriodId));
+        Assert.Equal("UpdateNeeded", (await TaskAsync(w.PreparerC, id))?.GetProperty("status").GetString());
+        Assert.Null(await TaskAsync(w.ConcluderC, id));
+
+        // Đủ nội dung: người chốt nhận việc chốt; người lập (dù có quyền chốt) không nhận.
+        var saved = await Data(await w.PreparerC.PutAsJsonAsync($"/api/calibrations/{id}", new
+        {
+            version = created.GetProperty("version").GetUInt32(), groupName = "Nhóm việc", heldAt = DateTime.UtcNow, location = "Phòng họp",
+            chairName = "Chủ trì họp", secretaryName = "Thư ký họp", recordIds = new[] { w.RecordA, w.RecordB },
+            attendees = new[] { new { fullName = "Thành viên 1", capacity = "Ủy viên", dissentNote = (string?)null } },
+            summary = Array.Empty<object>(), cases = Array.Empty<object>()
+        }));
+        var conclude = await TaskAsync(w.ConcluderC, id);
+        Assert.Equal("ConcludeNeeded", conclude?.GetProperty("status").GetString());
+        Assert.StartsWith("Chờ chốt biên bản", conclude?.GetProperty("statusDisplayName").GetString());
+        Assert.Null(await TaskAsync(w.PreparerC, id));
+
+        await Data(await w.ConcluderC.PostAsJsonAsync($"/api/calibrations/{id}/conclude", new { version = saved.GetProperty("version").GetUInt32() }));
+        Assert.Null(await TaskAsync(w.ConcluderC, id));
+        Assert.Null(await TaskAsync(w.PreparerC, id));
+    }
+
+    /// <summary>Hồ sơ của kỳ có việc "lập biên bản họp thống nhất" trong hàng đợi người dùng.</summary>
+    private static async Task<List<Guid>> SessionNeededAsync(HttpClient client, Guid periodId)
+    {
+        var queue = await Data(client, "/api/evaluations/work-queue");
+        return queue.GetProperty("groups").EnumerateArray()
+            .Where(g => g.GetProperty("step").GetString() == CalibrationService.WorkQueueGroup)
+            .SelectMany(g => g.GetProperty("items").EnumerateArray())
+            .Where(i => i.GetProperty("periodId").GetGuid() == periodId
+                && i.GetProperty("status").GetString() == CalibrationService.SessionNeededStatus)
+            .Select(i => i.GetProperty("recordId").GetGuid())
+            .ToList();
+    }
+
     /// <summary>Việc "Họp thống nhất" của biên bản trong hàng đợi người dùng; null nếu không có.</summary>
     private static async Task<JsonElement?> TaskAsync(HttpClient client, Guid sessionId)
     {

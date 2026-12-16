@@ -50,7 +50,7 @@ public sealed class CalibrationRepository : ICalibrationRepository
             .ToListAsync(ct);
 
     /// <inheritdoc />
-    public Task<List<CalibrationSession>> ListForReconcludeAsync(IReadOnlyCollection<Guid> periodIds, CancellationToken ct = default)
+    public Task<List<CalibrationSession>> ListForWorkQueueAsync(IReadOnlyCollection<Guid> periodIds, CancellationToken ct = default)
     {
         var ids = periodIds.ToList();
         return Sessions.AsNoTracking()
@@ -63,7 +63,7 @@ public sealed class CalibrationRepository : ICalibrationRepository
             .Include(s => s.Attendees)
             .Include(s => s.Cases)
             .Where(s => ids.Contains(s.PeriodId)
-                && (s.Status == CalibrationStatus.Concluded || (s.Status == CalibrationStatus.Draft && s.Revision > 1)))
+                && (s.Status == CalibrationStatus.Concluded || s.Status == CalibrationStatus.Draft))
             .AsSplitQuery()
             .ToListAsync(ct);
     }

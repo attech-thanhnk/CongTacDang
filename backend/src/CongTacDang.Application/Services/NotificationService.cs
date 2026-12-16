@@ -122,7 +122,11 @@ public sealed class NotificationService : INotificationService
     private static string LinkOf(WorkQueueGroupDto group, WorkQueueItemDto item) => item.FormId switch
     {
         { } formId when group.Step == CalibrationService.WorkQueueGroup => $"/quality-control/calibrations/{formId}",
+        { } formId when group.Step == ControlCheckService.WorkQueueGroup => $"/quality-control/control-checks/{formId}",
         { } formId => $"/crosschecks/{formId}",
+        // Chưa có biên bản, phiếu: dẫn tới danh sách để lập mới.
+        null when group.Step == CalibrationService.WorkQueueGroup => "/quality-control?tab=calibration",
+        null when group.Step == ControlCheckService.WorkQueueGroup => "/quality-control?tab=control",
         _ => $"/evaluations/{item.RecordId}"
     };
 }

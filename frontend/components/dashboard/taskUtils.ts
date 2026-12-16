@@ -89,9 +89,17 @@ const STEP_ACTIONS: Record<string, string> = {
 
 /** Việc với biên bản họp thống nhất theo trạng thái máy chủ trả về. */
 const CALIBRATION_ACTIONS: Record<string, string> = {
+  SessionNeeded: "Lập biên bản",
   ReopenNeeded: "Mở lại biên bản",
   UpdateNeeded: "Cập nhật biên bản",
-  ConcludeNeeded: "Chốt lại",
+  ConcludeNeeded: "Chốt biên bản",
+};
+
+/** Việc với phiếu kiểm tra theo trạng thái máy chủ trả về. */
+const CONTROL_ACTIONS: Record<string, string> = {
+  CheckNeeded: "Lập phiếu",
+  DraftOpen: "Mở phiếu",
+  ConfirmNeeded: "Xác nhận",
 };
 
 /** Bước do cấp trên thực hiện: nút ghi nhận kết quả của đúng bước đó. */
@@ -110,6 +118,7 @@ export function taskActionLabel(task: { step: string; mode: string; status: stri
   if (task.step === "CROSSCHECKS") return task.status === "Submitted" ? "Xác nhận" : "Lập phiếu";
   if (task.step === "IMPROVEMENT_PLANS") return task.status === "PlanMissing" ? "Lập kế hoạch" : "Duyệt kế hoạch";
   if (task.step === "CALIBRATIONS") return CALIBRATION_ACTIONS[task.status] ?? "Mở biên bản";
+  if (task.step === "CONTROL_CHECKS") return CONTROL_ACTIONS[task.status] ?? "Mở phiếu";
   if (task.mode === "External" && EXTERNAL_ACTIONS[task.step]) return EXTERNAL_ACTIONS[task.step];
   return STEP_ACTIONS[task.step] ?? "Mở hồ sơ";
 }
@@ -117,7 +126,8 @@ export function taskActionLabel(task: { step: string; mode: string; status: stri
 /** Kiến nghị chưa có người xử lý: người gán vai trò có thể không xem được hồ sơ nên dẫn tới trang Người thực hiện (không cần quyền xem tài khoản). */
 export function taskHref(task: { step: string; recordId: string; formId?: string | null }): string {
   if (task.step === "CROSSCHECKS" && task.formId) return `/crosschecks/${task.formId}`;
-  if (task.step === "CALIBRATIONS" && task.formId) return `/quality-control/calibrations/${task.formId}`;
+  if (task.step === "CALIBRATIONS") return task.formId ? `/quality-control/calibrations/${task.formId}` : "/quality-control?tab=calibration";
+  if (task.step === "CONTROL_CHECKS") return task.formId ? `/quality-control/control-checks/${task.formId}` : "/quality-control?tab=control";
   return task.step === "APPEALS_UNASSIGNED" ? "/admin/performers?permission=evaluation.appeal.resolve" : `/evaluations/${task.recordId}`;
 }
 

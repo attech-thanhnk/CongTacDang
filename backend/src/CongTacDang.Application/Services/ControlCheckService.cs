@@ -90,18 +90,28 @@ public interface IControlCheckGate
     Task<IReadOnlyDictionary<Guid, ControlGateResult>> EvaluateManyAsync(IReadOnlyCollection<Guid> recordIds, CancellationToken ct = default);
 }
 
+/// <summary>Việc "Phiếu kiểm tra": hồ sơ chờ quyết định cần phiếu, phiếu đang soạn, phiếu chờ xác nhận.</summary>
+public interface IControlCheckWorkQueue
+{
+    /// <summary>Nhóm rỗng không trả về.</summary>
+    Task<List<WorkQueueGroupDto>> GetGroupsAsync(Guid? periodId, CancellationToken ct = default);
+}
+
 /// <summary>
 /// Mỗi hồ sơ thuộc tối đa một phiếu còn hiệu lực; người xác nhận khác người lập; quyền kiểm trên từng hồ sơ trong phiếu.
 /// Phiếu đã xác nhận hết hiệu lực khi lịch sử hồ sơ trong phiếu đổi kết quả hoặc bước sau lúc xác nhận.
 /// </summary>
-public sealed class ControlCheckService : IControlCheckService, IControlCheckGate
+public sealed class ControlCheckService : IControlCheckService, IControlCheckGate, IControlCheckWorkQueue
 {
+    public const string WorkQueueGroup = "CONTROL_CHECKS";
+
     private readonly IEvaluationWorkflowRepository _records;
     private readonly IControlCheckRepository _repo;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuthorizationGuard _guard;
     private readonly ICurrentUserService _currentUser;
     private readonly ICalibrationGate? _calibrationGate;
+    private readonly IStepPerformers? _stepPerformers;
 
     public ControlCheckService(
         IEvaluationWorkflowRepository records,
@@ -109,8 +119,10 @@ public sealed class ControlCheckService : IControlCheckService, IControlCheckGat
         IUnitOfWork unitOfWork,
         IAuthorizationGuard guard,
         ICurrentUserService currentUser,
-        ICalibrationGate? calibrationGate = null)
+        ICalibrationGate? calibrationGate = null,
+        IStepPerformers? stepPerformers = null)
     {
+        _stepPerformers = stepPerformers;
         _records = records;
         _repo = repo;
         _unitOfWork = unitOfWork;
@@ -624,6 +636,160 @@ public sealed class ControlCheckService : IControlCheckService, IControlCheckGat
                 if (ControlCheckRules.IsStale(check.ConfirmedAt!.Value, byRecord[row.RecordId]))
                     stale.Add((check.Id, row.RecordId));
         return stale;
+    }
+
+    #endregion
+
+    #region Việc cần xử lý
+
+    /// <inheritdoc />
+    public async Task<List<WorkQueueGroupDto>> GetGroupsAsync(Guid? periodId, CancellationToken ct = default)
+    {
+        var none = new List<WorkQueueGroupDto>();
+        if (_currentUser.UserId is not { } userId
+            || (!_guard.HasAny(PermissionCodes.EvaluationControlPerform) && !_guard.HasAny(PermissionCodes.EvaluationControlConfirm)))
+            return none;
+
+        var periods = (await _records.ListPeriodsAsync(ct))
+            .Where(p => p.Status == PeriodStatus.Open && (periodId is null || periodId == Guid.Empty || p.Id == periodId))
+            .ToList();
+        if (periods.Count == 0)
+            return none;
+
+        var items = await CheckNeededItemsAsync(periods, userId, ct);
+        items.AddRange(await FormItemsAsync(periods.Select(p => p.Id).ToHashSet(), userId, ct));
+        if (items.Count == 0)
+            return none;
+        return new List<WorkQueueGroupDto>
+        {
+            new()
+            {
+                Step = WorkQueueGroup,
+                StepName = "Phiếu kiểm tra",
+                Count = items.Count,
+                Items = items.OrderBy(i => i.PeriodName).ThenBy(i => i.FullName).ToList()
+            }
+        };
+    }
+
+    /// <summary>Hồ sơ chờ quyết định chưa có phiếu hiệu lực, đã qua biên bản họp thống nhất (nếu bắt buộc): giao người kiểm soát gần hồ sơ nhất.</summary>
+    private async Task<List<WorkQueueItemDto>> CheckNeededItemsAsync(List<EvaluationPeriod> periods, Guid userId, CancellationToken ct)
+    {
+        var items = new List<WorkQueueItemDto>();
+        if (!_guard.HasAny(PermissionCodes.EvaluationControlPerform))
+            return items;
+
+        var settings = new Dictionary<Guid, PeriodSettings>();
+        foreach (var period in periods)
+        {
+            try
+            {
+                settings[period.Id] = period.GetSettings();
+            }
+            catch (FormatException)
+            {
+                // Cấu hình lỗi: bỏ qua kỳ, trang hồ sơ đã báo lỗi.
+            }
+        }
+
+        var records = (await _records.ListRecordsByStatusAsync(settings.Keys.ToList(), new[] { RecordStatus.AwaitingDecision }, ct))
+            .Where(r => r.MemberId != userId
+                && EvaluationMapping.ProfileOf(settings[r.PeriodId], r).GateModeOf(WorkflowGates.Control) != GateMode.Off)
+            .ToList();
+        if (records.Count == 0)
+            return items;
+
+        var ids = records.Select(r => r.Id).ToList();
+        var calibration = _calibrationGate != null
+            ? await _calibrationGate.EvaluateManyAsync(ids, ct)
+            : new Dictionary<Guid, CalibrationGateResult>();
+        var control = await EvaluateManyAsync(ids, ct);
+        var names = periods.ToDictionary(p => p.Id, p => p.Name);
+        foreach (var record in records)
+        {
+            var profile = EvaluationMapping.ProfileOf(settings[record.PeriodId], record);
+            // Biên bản họp thống nhất bắt buộc thì làm trước phiếu kiểm tra.
+            if (_calibrationGate != null && profile.GateModeOf(WorkflowGates.Calibration) == GateMode.Required
+                && !(calibration.TryGetValue(record.Id, out var cal) && cal.IsSatisfied))
+                continue;
+            var label = control[record.Id].State switch
+            {
+                ControlGateState.NoCheck => "Chưa có phiếu kiểm tra",
+                ControlGateState.NeedsWork => "Phiếu kiểm tra kết luận Cần hoàn thiện, cần lập phiếu mới",
+                ControlGateState.Stale => "Hồ sơ đã thay đổi sau khi xác nhận phiếu, cần lập phiếu mới",
+                _ => null
+            };
+            if (label == null
+                || !_guard.Can(PermissionCodes.EvaluationControlPerform, AccessTarget.ForRecord(record).ForWrite())
+                || !await IsNearestAsync(PermissionCodes.EvaluationControlPerform, record, new HashSet<Guid> { record.MemberId }, userId, ct))
+                continue;
+            items.Add(Item(record, names[record.PeriodId], profile.Name, null, "CheckNeeded", label));
+        }
+        return items;
+    }
+
+    /// <summary>Phiếu đang soạn (giao người lập) và phiếu chờ xác nhận (giao người xác nhận gần nhất, khác người lập).</summary>
+    private async Task<List<WorkQueueItemDto>> FormItemsAsync(HashSet<Guid> periodIds, Guid userId, CancellationToken ct)
+    {
+        var items = new List<WorkQueueItemDto>();
+        var checks = (await _repo.ListAsync(null, ct))
+            .Where(c => periodIds.Contains(c.PeriodId) && c.Records.Count > 0 && !HasOwnRecord(c, userId))
+            .ToList();
+        foreach (var check in checks)
+        {
+            var records = check.Records.Select(r => r.Record).ToList();
+            string status, label;
+            if (check.Status == ControlCheckStatus.Draft && check.CreatedBy == userId
+                && CanAll(PermissionCodes.EvaluationControlPerform, records))
+                (status, label) = ("DraftOpen", string.IsNullOrEmpty(check.ReturnReason) ? "Phiếu đang soạn, chưa gửi xác nhận" : "Phiếu bị trả lại, cần hoàn thiện");
+            else if (check.Status == ControlCheckStatus.Submitted && check.PerformedById != userId
+                && CanAll(PermissionCodes.EvaluationControlConfirm, records))
+                (status, label) = ("ConfirmNeeded", "Chờ xác nhận phiếu kiểm tra");
+            else
+                continue;
+
+            var focus = await _records.FindRecordAsync(records.OrderBy(r => r.Id).First().Id, ct);
+            if (focus == null)
+                continue;
+            if (status == "ConfirmNeeded")
+            {
+                var skip = records.Select(r => r.MemberId).ToHashSet();
+                if (check.PerformedById is { } performer)
+                    skip.Add(performer);
+                if (!await IsNearestAsync(PermissionCodes.EvaluationControlConfirm, focus, skip, userId, ct))
+                    continue;
+            }
+            items.Add(Item(focus, check.Period?.Name ?? string.Empty, focus.WorkflowProfileCode, check.Id, status,
+                string.IsNullOrWhiteSpace(check.GroupName) ? label : $"{label} · {check.GroupName}"));
+        }
+        return items;
+    }
+
+    private static WorkQueueItemDto Item(EvaluationRecord record, string periodName, string profileName, Guid? formId, string status, string label) => new()
+    {
+        RecordId = record.Id,
+        FormId = formId,
+        Version = record.Version,
+        PeriodId = record.PeriodId,
+        PeriodName = periodName,
+        MemberId = record.MemberId,
+        FullName = record.Member?.FullName ?? record.MemberId.ToString(),
+        DepartmentName = record.Department?.Name,
+        PartyCellName = record.PartyCell?.Name,
+        ApprovalAuthority = record.ApprovalAuthority.ToString(),
+        WorkflowProfileName = profileName,
+        Status = status,
+        StatusDisplayName = label,
+        Mode = StepMode.Internal.ToString()
+    };
+
+    /// <summary>Người gần hồ sơ nhất trong số người có quyền, bỏ những người trong <paramref name="skip"/>; không còn ai thì mọi người có quyền.</summary>
+    private async Task<bool> IsNearestAsync(string permission, EvaluationRecord record, HashSet<Guid> skip, Guid userId, CancellationToken ct)
+    {
+        if (_stepPerformers == null)
+            return true;
+        var nearest = (await _stepPerformers.ListAsync(permission, AccessTarget.ForRecord(record), ct)).Where(id => !skip.Contains(id)).ToList();
+        return nearest.Count == 0 || nearest.Contains(userId);
     }
 
     #endregion

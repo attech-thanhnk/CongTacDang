@@ -16,10 +16,10 @@ public interface ICalibrationRepository
     Task<List<CalibrationSession>> ListAsync(Guid? periodId, CancellationToken ct = default);
 
     /// <summary>
-    /// Biên bản có thể cần chốt lại trong các kỳ: đã chốt, hoặc đang soạn sau khi mở lại; kèm kỳ, đơn vị, hồ sơ (cán bộ, đơn vị),
+    /// Biên bản có thể cần xử lý trong các kỳ: đã chốt hoặc đang soạn; kèm kỳ, đơn vị, hồ sơ (cán bộ, đơn vị),
     /// thành phần, trường hợp; không theo dõi.
     /// </summary>
-    Task<List<CalibrationSession>> ListForReconcludeAsync(IReadOnlyCollection<Guid> periodIds, CancellationToken ct = default);
+    Task<List<CalibrationSession>> ListForWorkQueueAsync(IReadOnlyCollection<Guid> periodIds, CancellationToken ct = default);
 
     /// <summary>Hồ sơ đang thuộc biên bản còn hiệu lực (không hủy), khác <paramref name="exceptSessionId"/>: Id hồ sơ → Id biên bản.</summary>
     Task<Dictionary<Guid, Guid>> GetActiveSessionByRecordAsync(IReadOnlyCollection<Guid> recordIds, Guid? exceptSessionId, CancellationToken ct = default);

@@ -17,10 +17,10 @@ Các việc khác chỉ làm khi phát sinh (Phần B).
 Thời điểm: sau khi Phòng TCCB-LĐ lập biên bản họp thống nhất (Mẫu 20) và gửi phiếu kiểm tra (Mẫu 19); trước khi ghi quyết định.
 
 Cách làm:
-1. Vào menu **Duyệt kết quả**, ở thẻ **Họp thống nhất** bấm biên bản đang soạn.
+1. Vào **Việc cần xử lý**, ở nhóm Họp thống nhất bấm **Chốt biên bản**.
 2. Kiểm tra cuộc họp, hồ sơ, thành phần tham dự và kết quả chung.
 3. Bấm **Chốt biên bản**, sau đó bấm **Chốt biên bản** trong hộp xác nhận.
-4. Sang thẻ **Kiểm tra**, bấm phiếu chờ xác nhận.
+4. Ở nhóm Phiếu kiểm tra bấm **Xác nhận**.
 5. Kiểm tra 10 mục và kết luận của phiếu.
 6. Bấm **Xác nhận**, sau đó bấm **Xác nhận** trong hộp xác nhận.
 
@@ -79,7 +79,7 @@ Sau khi xong: cán bộ xem câu trả lời trong khối Kiến nghị của h�
 - **Hồ sơ của chính mình:** không thực hiện bước trên hồ sơ của chính mình. Người lập biên bản, phiếu không tự chốt, tự xác nhận. Biên bản hội nghị Đảng ủy: [Hướng dẫn cho thư ký hội nghị](thu-ky.md). Vai trò Cán bộ giúp việc Đảng ủy (thẩm định, lập Mẫu 06, 07, 08): [Hướng dẫn cho Phòng TCCB-LĐ](tham-dinh.md).
 - **Nút Chốt biên bản bị khóa:** dòng đầu trang nêu nội dung còn thiếu (chủ trì, thư ký, thành phần…); đề nghị người lập bổ sung.
 - **Phiếu kiểm tra cần sửa:** bấm **⋯**, chọn **Trả lại**, ghi lý do, bấm **Trả lại**.
-- **Hồ sơ trong biên bản đã chốt bị trả lại hoặc mở lại rồi đi lại tới quyết định:** 1. Vào **Việc cần xử lý**, ở nhóm Họp thống nhất bấm **Mở lại biên bản**. 2. Bấm **⋯**, chọn **Mở lại**, ghi lý do, bấm **Mở lại**. 3. Sau khi Phòng TCCB-LĐ cập nhật, bấm **Chốt lại**.
+- **Hồ sơ trong biên bản đã chốt bị trả lại hoặc mở lại rồi đi lại tới quyết định:** 1. Vào **Việc cần xử lý**, ở nhóm Họp thống nhất bấm **Mở lại biên bản**. 2. Bấm **⋯**, chọn **Mở lại**, ghi lý do, bấm **Mở lại**. 3. Sau khi Phòng TCCB-LĐ cập nhật, ở nhóm Họp thống nhất bấm **Chốt biên bản**.
 - **Hồ sơ trong phiếu đã xác nhận đổi bước, điểm hoặc mức:** mở phiếu, bấm **⋯**, chọn **Mở lại**, ghi lý do; người lập sửa và gửi lại.
 - **Cổng trước quyết định chưa đạt:** cổng bắt buộc thì nút **Ghi nhận quyết định** bị khóa, dải vàng ghi lý do; chốt biên bản, xác nhận phiếu trước. Cổng chỉ ghi nhận thì chỉ hiện dải nhắc, lịch sử hồ sơ ghi phần còn thiếu.
 - **Ghi nhận kết quả của cấp trên:** khi có văn bản của cấp trên. 1. Vào **Việc cần xử lý**, bấm nút **Ghi nhận …** ở dòng cán bộ (duyệt, thẩm định, nhận xét, quyết định). 2. Nhập cơ quan, cấp thực hiện (bắt buộc), số, ngày văn bản, mức, điểm (tùy chọn), nội dung kết luận; đính kèm văn bản nếu có. 3. Bấm **Ghi nhận kết quả**, sau đó bấm **Đồng ý**. Hồ sơ Chủ tịch, Giám đốc, Kiểm soát viên ghi nhận các bước duyệt danh mục, thẩm định, nhận xét, quyết định. Hồ sơ Phó Giám đốc ghi nhận quyết định của Ban Thường vụ Đảng ủy Tổng công ty, kèm kết luận thẩm định của Ban Tổ chức Đảng ủy Tổng công ty ở ô nội dung kết luận. Bước cấp trên thực hiện không có nút trả lại; ghi nhầm thì sau khi công bố mở lại hồ sơ và ghi lại.
