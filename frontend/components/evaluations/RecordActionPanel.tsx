@@ -577,21 +577,21 @@ function AppraisalForm({ record, criteria, busy, extra, onScoreChange, onSubmit 
         <div className="col-12">
           <div className="small fw-semibold mb-1">Điều kiện Hoàn thành xuất sắc</div>
           <div className={styles.tw}><table className={styles.table}>
-            <thead><tr><th>Điều kiện</th><th>Hệ thống</th><th style={{ width: 150 }}>Kết luận</th></tr></thead>
+            <thead><tr><th>Điều kiện</th><th>Hệ thống</th><th style={{ width: 170 }}>Kết luận</th></tr></thead>
             <tbody>
               {conditionRows.map((c, i) => (
                 <tr key={c.code}>
                   <td>{c.label} {c.name}</td>
                   <td className="small"><b>{CONDITION_STATE_LABELS[c.state]}</b>: {c.reason}</td>
                   <td>
-                    <select aria-label={`Kết luận điều kiện ${c.label}`} className="form-select form-select-sm"
+                    <select aria-label={`Kết luận điều kiện ${c.label}`} className="form-select form-select-sm" style={{ minWidth: 150 }}
                       value={c.code in overrides ? (overrides[c.code] ? "Met" : "NotMet") : ""}
                       onChange={(e) => setOverrides((prev) => {
                         const next = { ...prev };
                         if (e.target.value === "") delete next[c.code]; else next[c.code] = e.target.value === "Met";
                         return next;
                       })}>
-                      <option value="">Theo hệ thống ({CONDITION_STATE_LABELS[c.state]})</option>
+                      <option value="">Theo hệ thống</option>
                       <option value="Met">Đạt</option>
                       <option value="NotMet">Không</option>
                     </select>

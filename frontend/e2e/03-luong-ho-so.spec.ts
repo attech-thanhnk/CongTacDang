@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { test, expect, thongBao } from './fixtures';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { DAO, TRUNG, daLuuThaoTac, guiThaoTac, duongDanHoSo, luuHoSo, moTuViecCanXuLy, nopDanhMuc } from './luong';
 import { chonTep, nutTai, taiVaKiemTra, tepPdf } from './dinh-kem';
 
@@ -10,6 +10,14 @@ async function chonVung(page: Page, ten: string | RegExp) {
   const vung = page.getByRole('region', { name: ten });
   await expect(vung, `Thiếu khu thao tác "${ten}"`).toBeVisible();
   return vung;
+}
+
+/** Chọn biên bản Mẫu 12 của Phòng và ghi 5/5 phiếu mức Tốt. */
+async function ghiKiemPhieu(vung: Locator) {
+  const bienBan = vung.locator('#B3A_COLLECTIVE-meeting');
+  const giaTri = await bienBan.locator('option').filter({ hasText: 'Mẫu 12' }).first().getAttribute('value');
+  await bienBan.selectOption(giaTri ?? '');
+  await vung.locator('label:text-is("Tốt") + input').fill('5');
 }
 
 test.describe.serial('Luồng hồ sơ qua giao diện', () => {
@@ -158,9 +166,21 @@ test.describe.serial('Luồng hồ sơ qua giao diện', () => {
 
   test('B3a tập thể lãnh đạo đề xuất: thư ký ghi nhận', async ({ mo }) => {
     const thuKy = await mo('dao.nta');
+    // Ghi nhận đề xuất bắt buộc gắn biên bản hội nghị (Mẫu 12): thư ký lập biên bản cấp Phòng trước, số phiếu nhập khi ghi nhận.
+    const id = duongDanHoSo(TRUNG.khoa).split('/').pop();
+    const hoSo = (await (await thuKy.request.get(`/api/evaluations/records/${id}`)).json()).data;
+    const lap = await thuKy.request.post('/api/evaluations/meetings', {
+      data: {
+        periodId: hoSo.periodId, departmentId: hoSo.departmentId, stage: 'B3A_COLLECTIVE', formCode: 'M12',
+        meetingType: 'Hội nghị tập thể lãnh đạo, quản lý', location: 'Phòng họp', invitedCount: 5, presentCount: 5,
+      },
+    });
+    expect(lap.status(), await lap.text()).toBe(200);
+
     await moTuViecCanXuLy(thuKy, TRUNG.hoTen, 'Đề xuất');
     let vung = await chonVung(thuKy, /đề xuất/i);
     await vung.locator('#B3A_COLLECTIVE-grade').selectOption({ label: 'Hoàn thành tốt nhiệm vụ' });
+    await ghiKiemPhieu(vung);
     await guiThaoTac(thuKy, vung.getByRole('button', { name: 'Ghi nhận đề xuất' }));
 
     // Hồ sơ của chính thư ký do người khác ghi nhận.
@@ -168,6 +188,7 @@ test.describe.serial('Luồng hồ sơ qua giao diện', () => {
     await moTuViecCanXuLy(khac, DAO.hoTen, 'Đề xuất');
     vung = await chonVung(khac, /đề xuất/i);
     await vung.locator('#B3A_COLLECTIVE-grade').selectOption({ label: 'Hoàn thành tốt nhiệm vụ' });
+    await ghiKiemPhieu(vung);
     await guiThaoTac(khac, vung.getByRole('button', { name: 'Ghi nhận đề xuất' }));
   });
 

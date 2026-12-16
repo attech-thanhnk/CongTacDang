@@ -65,7 +65,7 @@ test.describe('Trang Hướng dẫn', () => {
     const tong = await muc.getByRole('link').count();
     await o.fill('chuông');
     await expect(muc.getByRole('status')).toContainText(/[0-9]+ kết quả/);
-    await expect(muc.getByRole('link', { name: /Gửi kiến nghị/ })).toBeVisible();
+    await expect(muc.getByRole('link', { name: /Màn hình chính/ })).toBeVisible();
     expect(await muc.getByRole('link').count()).toBeLessThan(tong);
     await o.press('Escape');
     await expect(o).toHaveValue('');

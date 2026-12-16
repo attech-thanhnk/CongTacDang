@@ -180,7 +180,7 @@ export function WorkflowProfilesEditor({ settings, onChange, editable, deadlines
           <div className="table-responsive">
             <table className="table table-sm align-middle mb-2">
               <thead>
-                <tr className="text-secondary" style={{ fontSize: 13 }}><th style={{ width: 32 }}>#</th><th>Bước</th><th style={{ width: 150 }}>Chế độ</th><th>Người thực hiện (quyền)</th><th style={{ width: 400 }}>Thời hạn</th></tr>
+                <tr className="text-secondary" style={{ fontSize: 13 }}><th style={{ width: 32 }}>#</th><th>Bước</th><th style={{ width: 150 }}>Chế độ</th><th>Người thực hiện (quyền)</th><th style={{ width: 340 }}>Thời hạn</th></tr>
               </thead>
               <tbody>
                 {STEP_ORDER.map((step, index) => {
@@ -207,7 +207,7 @@ export function WorkflowProfilesEditor({ settings, onChange, editable, deadlines
                         ) : owner ? (
                           <span className="text-secondary">Chủ hồ sơ</span>
                         ) : editable ? (
-                          <select className="form-select form-select-sm" value={setting.permission || DEFAULT_STEP_PERMISSIONS[step]}
+                          <select className="form-select form-select-sm" style={{ minWidth: 380 }} value={setting.permission || DEFAULT_STEP_PERMISSIONS[step]}
                             aria-label={`Quyền thực hiện — ${STEP_NAMES[step]}`} onChange={(e) => setStep(step, { permission: e.target.value })}>
                             {permissionOptions.length === 0 && <option value={setting.permission || DEFAULT_STEP_PERMISSIONS[step]}>{setting.permission || DEFAULT_STEP_PERMISSIONS[step]}</option>}
                             {permissionOptions.map((o) => <option key={o.code} value={o.code} title={o.description}>{o.name}</option>)}
