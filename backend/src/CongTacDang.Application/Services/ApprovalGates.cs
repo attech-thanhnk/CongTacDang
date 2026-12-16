@@ -33,7 +33,7 @@ public sealed record CalibrationGateResult(CalibrationGateState State, Guid? Ses
     {
         CalibrationGateState.NoSession => "Hồ sơ chưa thuộc biên bản họp thống nhất nào còn hiệu lực. Cần lập biên bản ở Duyệt kết quả → Họp thống nhất và chốt biên bản trước.",
         CalibrationGateState.Pending => "Biên bản họp thống nhất của hồ sơ chưa được chốt. Mở biên bản ở Duyệt kết quả → Họp thống nhất để chốt.",
-        CalibrationGateState.Stale => "Hồ sơ đã thay đổi sau khi biên bản họp thống nhất được chốt; cần chốt lại biên bản.",
+        CalibrationGateState.Stale => "Hồ sơ đã thay đổi sau khi chốt biên bản họp thống nhất (Mẫu 20). Người chốt biên bản mở lại biên bản tại Duyệt kết quả → Họp thống nhất, kiểm tra và chốt lại.",
         _ => null
     };
 }

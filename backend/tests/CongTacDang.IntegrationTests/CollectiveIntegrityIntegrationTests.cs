@@ -156,15 +156,15 @@ public sealed class CollectiveIntegrityIntegrationTests
         var s = await CreateAsync();
         var request = new Dictionary<string, object?>
         {
-            ["periodId"] = s.PeriodId, ["partyCellId"] = s.CellId, ["stage"] = "B3A_COLLECTIVE", ["formCode"] = "M12",
-            ["meetingType"] = "Hội nghị đề xuất", ["location"] = "Phòng họp",
+            ["periodId"] = s.PeriodId, ["partyCellId"] = s.CellId, ["stage"] = "B4_DECISION", ["formCode"] = "M12",
+            ["meetingType"] = "Hội nghị cấp ủy", ["location"] = "Phòng họp",
             ["startedAt"] = new DateTime(2026, 9, 14, 1, 0, 0, DateTimeKind.Utc),
             ["invitedCount"] = 7, ["presentCount"] = 6, ["absentCount"] = 1
         };
         var created = await DataAsync(await s.Manager.PostAsJsonAsync("/api/evaluations/meetings", request));
         var meetingId = created.GetProperty("id").GetGuid();
 
-        // Kết quả kiểm phiếu do bước đề xuất của tập thể ghi vào biên bản Mẫu 12: 5 phiếu.
+        // Kết quả kiểm phiếu ghi vào biên bản Mẫu 12: 5 phiếu.
         await _factory.WithDbAsync(async db =>
         {
             db.Add(new EvaluationMeetingVoteSummary { MeetingId = meetingId, RecordId = s.RecordId, VotesGood = 4, VotesSatisfactory = 1 });
@@ -195,7 +195,7 @@ public sealed class CollectiveIntegrityIntegrationTests
             ["invitedCount"] = 7, ["presentCount"] = 6, ["absentCount"] = 1
         };
 
-        // Lập nhầm bước quyết định → chưa dùng nên đổi được sang bước đề xuất của tập thể.
+        // Lập nhầm bước quyết định → chưa dùng nên đổi được bước.
         var created = await DataAsync(await s.Manager.PostAsJsonAsync("/api/evaluations/meetings", Request("B4_DECISION")));
         var id = created.GetProperty("id").GetGuid();
         Assert.False(created.GetProperty("inUse").GetBoolean());
@@ -206,8 +206,11 @@ public sealed class CollectiveIntegrityIntegrationTests
         Assert.Equal("B4_DECISION", kept.GetProperty("stage").GetString());
         edit["version"] = kept.GetProperty("version").GetUInt32();
         edit["changeScope"] = true;
+        // Hội nghị đề xuất không tổ chức ở chi bộ.
+        Assert.Equal(HttpStatusCode.BadRequest, (await s.Manager.PutAsJsonAsync($"/api/evaluations/meetings/{id}", edit)).StatusCode);
+        edit["stage"] = null;
         var changed = await DataAsync(await s.Manager.PutAsJsonAsync($"/api/evaluations/meetings/{id}", edit));
-        Assert.Equal("B3A_COLLECTIVE", changed.GetProperty("stage").GetString());
+        Assert.True(changed.GetProperty("stage").ValueKind == JsonValueKind.Null);
         Assert.Equal(s.CellId, changed.GetProperty("partyCellId").GetGuid());
 
         // Hồ sơ đã chọn biên bản → khóa đổi bước, không xóa được.
@@ -235,39 +238,40 @@ public sealed class CollectiveIntegrityIntegrationTests
     }
 
     [SkippableFact]
-    public async Task RecordMeetings_UnitLeaderOnDepartment_SeesCellMinutesCoveringRecord()
+    public async Task RecordMeetings_UnitLeaderOnDepartment_SeesMinutesCoveringRecord()
     {
         SkipIfNoDatabase();
         var s = await CreateAsync();
         var sfx = Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
-        Guid deptId = Guid.Empty, otherCellId = Guid.Empty;
+        Guid deptId = Guid.Empty, otherDeptId = Guid.Empty, otherCellId = Guid.Empty;
         await _factory.WithDbAsync(async db =>
         {
             var dept = new AdministrativeDepartment { Code = $"CI-D-{sfx}", Name = $"Trung tâm CI {sfx}" };
             dept.Path = OrgTree.BuildPath(null, dept.Id);
+            var otherDept = new AdministrativeDepartment { Code = $"CI-K-{sfx}", Name = $"Phòng khác {sfx}" };
+            otherDept.Path = OrgTree.BuildPath(null, otherDept.Id);
             var other = new PartyCell { Code = $"CI-O-{sfx}", Name = $"Chi bộ khác {sfx}" };
             other.Path = OrgTree.BuildPath(null, other.Id);
-            db.AddRange(dept, other);
+            db.AddRange(dept, otherDept, other);
             var record = await db.EvaluationRecords.SingleAsync(r => r.Id == s.RecordId);
             record.DepartmentId = dept.Id;
             await db.SaveChangesAsync();
-            (deptId, otherCellId) = (dept.Id, other.Id);
+            (deptId, otherDeptId, otherCellId) = (dept.Id, otherDept.Id, other.Id);
         });
-        Dictionary<string, object?> Meeting(Guid cellId, string stage) => new()
+        Dictionary<string, object?> Meeting(Guid? cellId, Guid? departmentId, string stage) => new()
         {
-            ["periodId"] = s.PeriodId, ["partyCellId"] = cellId, ["stage"] = stage, ["formCode"] = "M12",
+            ["periodId"] = s.PeriodId, ["partyCellId"] = cellId, ["departmentId"] = departmentId, ["stage"] = stage, ["formCode"] = "M12",
             ["meetingType"] = "Hội nghị", ["location"] = "Phòng họp",
             ["startedAt"] = new DateTime(2026, 9, 14, 1, 0, 0, DateTimeKind.Utc),
             ["invitedCount"] = 3, ["presentCount"] = 3, ["absentCount"] = 0
         };
-        var own = await DataAsync(await s.Manager.PostAsJsonAsync("/api/evaluations/meetings", Meeting(s.CellId, "B3A_COLLECTIVE")));
-        await DataAsync(await s.Manager.PostAsJsonAsync("/api/evaluations/meetings", Meeting(s.CellId, "B4_DECISION")));
+        await DataAsync(await s.Manager.PostAsJsonAsync("/api/evaluations/meetings", Meeting(s.CellId, null, "B4_DECISION")));
         var global = await _factory.CreateUserWithPermissionsAsync(PermissionCodes.MeetingManage, PermissionCodes.MeetingRead);
         var globalClient = await _factory.LoginAsAsync(global.Username, global.Password, distinctClientIp: true);
-        await DataAsync(await globalClient.PostAsJsonAsync("/api/evaluations/meetings", Meeting(otherCellId, "B3A_COLLECTIVE")));
+        var own = await DataAsync(await globalClient.PostAsJsonAsync("/api/evaluations/meetings", Meeting(null, deptId, "B3A_COLLECTIVE")));
+        await DataAsync(await globalClient.PostAsJsonAsync("/api/evaluations/meetings", Meeting(null, otherDeptId, "B3A_COLLECTIVE")));
 
-        // Trưởng đơn vị gán theo đơn vị chính quyền: không thấy biên bản chi bộ trong danh sách chung,
-        // nhưng chọn được biên bản bao gồm hồ sơ khi ghi đề xuất.
+        // Trưởng đơn vị gán theo đơn vị chính quyền: chỉ chọn được biên bản đề xuất bao gồm hồ sơ.
         var leaderRole = await _factory.CreateRoleAsync(PermissionCodes.EvaluationUnitReview, PermissionCodes.EvaluationRead);
         var leader = await _factory.CreateUserAsync();
         await _factory.AssignAsync(leader.Id, leaderRole.Id, RoleScopeType.Department, deptId);

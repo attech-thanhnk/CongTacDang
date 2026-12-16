@@ -345,6 +345,10 @@ public sealed class AuthorizationMatrixTests
         object DeptMeeting(string stage) => new { periodId = s.PeriodId, departmentId = s.DeptA, stage, formCode = "M12", meetingType = "Hội nghị", invitedCount = 3, presentCount = 3 };
         Assert.Equal(HttpStatusCode.BadRequest, (await s.DeptSecretaryA.PostAsJsonAsync("/api/evaluations/meetings", DeptMeeting("B4_DECISION"))).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await s.DeptSecretaryA.PostAsJsonAsync("/api/evaluations/meetings", DeptMeeting("B3A_COLLECTIVE"))).StatusCode);
+        // Hội nghị đề xuất là của tập thể lãnh đạo: không tổ chức ở chi bộ.
+        object CellMeeting(string stage) => new { periodId = s.PeriodId, partyCellId = s.CellB, stage, formCode = "M12", meetingType = "Hội nghị", invitedCount = 3, presentCount = 3 };
+        Assert.Equal(HttpStatusCode.BadRequest, (await s.Office.PostAsJsonAsync("/api/evaluations/meetings", CellMeeting("B3A_COLLECTIVE"))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await s.Office.PostAsJsonAsync("/api/evaluations/meetings", CellMeeting("B4_DECISION"))).StatusCode);
 
         // Phạm vi quyền cho giao diện: thư ký Phòng chỉ ở Phòng A; Văn phòng Đảng ủy toàn công ty.
         var deptScope = await Data(s.DeptSecretaryA, "/api/auth/scope?permission=meeting.manage");
@@ -374,7 +378,7 @@ public sealed class AuthorizationMatrixTests
         // Thư ký Phòng A (meeting.manage phạm vi Phòng A) không lập được biên bản gắn Phòng A + Chi bộ A; Văn phòng (toàn công ty) lập được.
         object Meeting(Guid dept, Guid cell) => new
         {
-            periodId = s.PeriodId, departmentId = dept, partyCellId = cell, stage = "B3A_COLLECTIVE", formCode = "M12",
+            periodId = s.PeriodId, departmentId = dept, partyCellId = cell, formCode = "M12",
             meetingType = "Hội nghị", invitedCount = 3, presentCount = 3
         };
         Assert.Equal(HttpStatusCode.Forbidden, (await s.DeptSecretaryA.PostAsJsonAsync("/api/evaluations/meetings", Meeting(s.DeptA, s.CellA))).StatusCode);

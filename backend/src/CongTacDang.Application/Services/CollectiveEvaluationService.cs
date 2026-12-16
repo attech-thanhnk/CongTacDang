@@ -505,7 +505,7 @@ public class CollectiveEvaluationService : ICollectiveEvaluationService
         meeting.VoteSummaries.Count > 0 || (await _meetingRepo.GetReferencedIdsAsync(new[] { meeting.Id })).Count > 0;
 
     /// <summary>Bước, đơn vị của biên bản: kiểm tra chung khi lập mới và khi đổi lúc chưa dùng.</summary>
-    private static WorkflowStep? ParseMeetingStage(string? value, Guid? departmentId)
+    private static WorkflowStep? ParseMeetingStage(string? value, Guid? departmentId, Guid? partyCellId)
     {
         WorkflowStep? stage = null;
         if (!string.IsNullOrWhiteSpace(value))
@@ -517,6 +517,9 @@ public class CollectiveEvaluationService : ICollectiveEvaluationService
         // Hội nghị quyết định mức là hội nghị cấp ủy, không phải Phòng.
         if (stage == WorkflowStep.B4_DECISION && departmentId.HasValue)
             throw new ArgumentException("Hội nghị quyết định mức xếp loại do cấp ủy tổ chức: chọn tổ chức Đảng hoặc Cấp Công ty, không chọn Phòng / đơn vị.");
+        // Chi bộ không lập biên bản đề xuất riêng; tập thể lãnh đạo Phòng, Trung tâm hoặc Công ty đề xuất.
+        if (stage == WorkflowStep.B3A_COLLECTIVE && partyCellId.HasValue)
+            throw new ArgumentException("Hội nghị đề xuất do tập thể lãnh đạo, quản lý tổ chức: chọn Phòng / đơn vị hoặc Cấp Công ty, không chọn tổ chức Đảng.");
         return stage;
     }
 
@@ -556,7 +559,7 @@ public class CollectiveEvaluationService : ICollectiveEvaluationService
         var departmentId = dto.DepartmentId == Guid.Empty ? null : dto.DepartmentId;
         if (dto.FormCode is not ("M12" or "M13"))
             throw new ArgumentException("Biên bản chỉ dùng Mẫu 12 hoặc Mẫu 13.");
-        var stage = ParseMeetingStage(dto.Stage, departmentId);
+        var stage = ParseMeetingStage(dto.Stage, departmentId, partyCellId);
         _guard.Ensure(PermissionCodes.MeetingManage, AccessTarget.ForUnitsWrite(departmentId, partyCellId));
         if (dto.FormCode == "M13" && dto.VoteSummaries.Count == 0)
             throw new ArgumentException("Mẫu 13 phải có tổng hợp phiếu theo từng hồ sơ cán bộ.");
@@ -652,7 +655,7 @@ public class CollectiveEvaluationService : ICollectiveEvaluationService
                 throw new ConflictException("Đổi hội nghị hoặc đơn vị không thành công: biên bản đã có kết quả kiểm phiếu hoặc đã được chọn trên hồ sơ.");
             var partyCellId = dto.PartyCellId == Guid.Empty ? null : dto.PartyCellId;
             var departmentId = dto.DepartmentId == Guid.Empty ? null : dto.DepartmentId;
-            var stage = ParseMeetingStage(dto.Stage, departmentId);
+            var stage = ParseMeetingStage(dto.Stage, departmentId, partyCellId);
             _guard.Ensure(PermissionCodes.MeetingManage, AccessTarget.ForUnitsWrite(departmentId, partyCellId));
             (meeting.Stage, meeting.PartyCellId, meeting.DepartmentId) = (stage, partyCellId, departmentId);
         }

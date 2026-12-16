@@ -96,12 +96,13 @@ export function MeetingEditor({ periodId, branches, departments, editing, onSave
   const [baseline, setBaseline] = useState<string | null>(null);
   const [baselineTick, setBaselineTick] = useState(0);
 
-  // Chỉ cho chọn nơi được lập biên bản. Hội nghị quyết định là hội nghị cấp ủy: tổ chức Đảng hoặc cấp Công ty.
+  // Chỉ cho chọn nơi được lập biên bản. Hội nghị quyết định là hội nghị cấp ủy: tổ chức Đảng hoặc cấp Công ty;
+  // hội nghị đề xuất là của tập thể lãnh đạo: Phòng / đơn vị hoặc cấp Công ty.
   const scope = usePermissionScope("meeting.manage");
   const cellOptions = withinScope(branches, scope, "partyCell");
   const departmentOptions = withinScope(departments, scope, "department");
   const unitsFor = (value: Stage): Unit[] => [
-    ...(cellOptions.length > 0 ? (["cell"] as Unit[]) : []),
+    ...(cellOptions.length > 0 && value !== "B3A_COLLECTIVE" ? (["cell"] as Unit[]) : []),
     ...(departmentOptions.length > 0 && value !== "B4_DECISION" ? (["department"] as Unit[]) : []),
     ...(scope?.isGlobal ? (["company"] as Unit[]) : []),
   ];
