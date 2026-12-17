@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { CardToolbar, TabsRow, StickyActionBar } from "@/components/common/CardToolbar";
 import Link from "next/link";
 import { useAuth } from "@/contexts/AuthContext";
@@ -29,22 +30,29 @@ interface Filters {
 const EMPTY_FILTERS: Filters = { q: "", departmentId: "", partyCellId: "", status: "", flag: "" };
 
 // Bộ lọc mở sẵn từ đường dẫn (bấm mục cần xử lý ở Tổng quan).
-function initialFilters(): Filters {
-  if (typeof window === "undefined") return EMPTY_FILTERS;
-  const flag = new URLSearchParams(window.location.search).get("flag") ?? "";
-  return { ...EMPTY_FILTERS, flag: ACCOUNT_FLAG_LABELS[flag] ? flag : "" };
+function initialFilters(flag: string | null): Filters {
+  return { ...EMPTY_FILTERS, flag: flag && ACCOUNT_FLAG_LABELS[flag] ? flag : "" };
 }
 
 /** Quản trị tài khoản: danh sách phân trang phía máy chủ, tìm kiếm, lọc; tạo tài khoản. */
 export default function AdminUsersPage() {
+  return (
+    <Suspense fallback={<div className="page-wrapper"><div className="page-body text-secondary small">Đang tải…</div></div>}>
+      <AdminUsersContent />
+    </Suspense>
+  );
+}
+
+function AdminUsersContent() {
+  const flagParam = useSearchParams().get("flag");
   const { hasPermission } = useAuth();
   const { toast } = useToast();
   const canRead = hasPermission("system.users.read");
   const canManage = hasPermission("system.users.manage");
   const { departments, partyCells } = useCatalogOptions();
 
-  const [draft, setDraft] = useState<Filters>(initialFilters);
-  const [filters, setFilters] = useState<Filters>(initialFilters);
+  const [draft, setDraft] = useState<Filters>(() => initialFilters(flagParam));
+  const [filters, setFilters] = useState<Filters>(() => initialFilters(flagParam));
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = usePageSize("admin.users");
   const [result, setResult] = useState<PagedResult<AccountListItem> | null>(null);

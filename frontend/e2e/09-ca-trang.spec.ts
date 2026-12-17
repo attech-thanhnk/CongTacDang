@@ -47,4 +47,24 @@ test.describe('Mở các trang chính theo từng vai', () => {
     await expect(quanTri.locator('h1').first()).toBeVisible();
     await quanTri.waitForLoadState('networkidle');
   });
+
+  test('bấm số liệu ở Tổng quan mở Hồ sơ đánh giá đã lọc sẵn (theo bước, theo tổ chức Đảng)', async ({ mo }) => {
+    const page = await mo('loan.ctp');
+    // Chuyển trang bằng liên kết (không tải lại trang): bộ lọc vẫn phải lấy từ đường dẫn.
+    await page.goto('/');
+    await page.locator('a[href^="/evaluations?status="]').first().click();
+    await expect(page).toHaveURL(/\/evaluations\?status=/);
+    await expect(page.locator('[aria-pressed="true"]').first()).not.toHaveText(/^Tất cả/);
+
+    // Bảng tổ chức Đảng chỉ hiện khi phạm vi có từ hai tổ chức trở lên.
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+    const lienKet = page.locator('a[href*="partyCell="]').first();
+    if (await lienKet.count()) {
+      const ten = new URL((await lienKet.getAttribute('href')) ?? '', 'http://x').searchParams.get('partyCell') ?? '';
+      await lienKet.click();
+      await expect(page).toHaveURL(/\/evaluations\?partyCell=/);
+      await expect(page.getByLabel('Lọc theo Chi bộ')).toHaveValue(ten);
+    }
+  });
 });

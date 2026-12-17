@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCatalogOptions } from "@/components/admin/useCatalogOptions";
 import { nameFilterOptions, subtreeNames } from "@/services/catalogService";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -50,6 +50,15 @@ const OVERDUE = "__overdue";
 
 /** Hồ sơ của kỳ đang chọn: của tôi và trong phạm vi được xem (máy chủ lọc). */
 export default function EvaluationsPage() {
+  return (
+    <Suspense fallback={<div className="page-wrapper"><div className="page-body text-secondary small">Đang tải…</div></div>}>
+      <EvaluationsContent />
+    </Suspense>
+  );
+}
+
+function EvaluationsContent() {
+  const searchParams = useSearchParams();
   const { hasPermission } = useAuth();
   const router = useRouter();
   const canRead = hasPermission("evaluation.read");
@@ -67,9 +76,11 @@ export default function EvaluationsPage() {
   const { toast } = useToast();
   // Bộ lọc mở sẵn từ đường dẫn (vd. bấm tổ chức Đảng ở Tổng quan); chỉ áp dụng lần nạp đầu.
   const initialFilter = useRef<{ status: string; partyCell: string } | null>(null);
-  if (initialFilter.current === null && typeof window !== "undefined") {
-    const q = new URLSearchParams(window.location.search);
-    initialFilter.current = { status: q.get("status") ?? "", partyCell: q.get("partyCell") ?? "" };
+  // Kỳ đã áp bộ lọc: chỉ đặt lại bộ lọc khi đổi kỳ, không đặt lại khi hiệu ứng chạy lại cùng kỳ.
+  const filterPeriod = useRef<string | null>(null);
+  // Đọc qua useSearchParams: khi chuyển trang bằng liên kết, window.location chưa kịp đổi lúc trang dựng lần đầu.
+  if (initialFilter.current === null) {
+    initialFilter.current = { status: searchParams.get("status") ?? "", partyCell: searchParams.get("partyCell") ?? "" };
   }
 
   useEffect(() => {
@@ -82,11 +93,13 @@ export default function EvaluationsPage() {
     }
     let mounted = true;
     setLoading(true);
-    const initial = initialFilter.current;
-    initialFilter.current = { status: "", partyCell: "" };
-    setStatusFilter(initial?.status ?? "");
-    setDepartment("");
-    setPartyCell(initial?.partyCell ?? "");
+    if (filterPeriod.current !== periodId) {
+      const initial = filterPeriod.current === null ? initialFilter.current : null;
+      filterPeriod.current = periodId;
+      setStatusFilter(initial?.status ?? "");
+      setDepartment("");
+      setPartyCell(initial?.partyCell ?? "");
+    }
     Promise.all([
       evaluationService.getMyRecord(periodId).catch(() => null),
       canRead ? evaluationService.getRecordsByPeriod(periodId) : Promise.resolve([] as EvaluationRecordDto[]),
